@@ -47,75 +47,104 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
   }
 
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, _) {
-      const wide = true;
-      return ListView(
-        padding: EdgeInsets.all(wide ? 28 : 18),
-        children: [
-          PageHeading(
-            eyebrow: 'مساحتك وإعداداتك',
-            title: 'ملفي الشخصي',
-            subtitle: 'اختَر إيه اللي يخلي استخدامك ليونويا أريح وأأمن.',
+ 
+@override
+Widget build(BuildContext context) => LayoutBuilder(
+  builder: (context, constraints) {
+    final wide = constraints.maxWidth >= 768;
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        wide ? 45 : 18,
+        wide ? 30 : 18,
+        wide ? 45 : 18,
+        90,
+      ),
+      children: [
+        PageHeading(
+          eyebrow: 'مساحتك وإعداداتك',
+          title: 'ملفي الشخصي',
+          subtitle: 'اختَر إيه اللي يخلي استخدامك ليونويا أريح وأأمن.',
+        ),
+
+        SizedBox(height: 20),
+
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _profileDataCard()),
+              SizedBox(width: 18),
+              Expanded(child: _preferencesCard()),
+            ],
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _profileDataCard(),
+              SizedBox(height: 16),
+              _preferencesCard(),
+            ],
           ),
-          SizedBox(height: 20),
-          if (wide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _profileDataCard()),
-                SizedBox(width: 18),
-                Expanded(child: _preferencesCard()),
-              ],
-            )
-          else ...[
-            _profileDataCard(),
-            SizedBox(height: 16),
-            _preferencesCard(),
-          ],
-          SizedBox(height: 18),
-          _supportCard(),
-          SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: () => widget.onTab?.call(5),
-            icon: Icon(Icons.favorite_border),
-            label: Text('خطة الأمان الشخصية'),
-          ),
-          SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () async {
-              await AuthSession.clear();
-              if (context.mounted) {
-                Widget targetScreen;
-                if (kIsWeb) {
-                  targetScreen = const WebHomeScreen();
-                } else if (defaultTargetPlatform == TargetPlatform.android ||
-                    defaultTargetPlatform == TargetPlatform.iOS) {
-                  targetScreen = const MobileHomeScreen();
-                } else {
-                  targetScreen = const DesktopHomeScreen();
-                }
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (_) => targetScreen),
-                  (_) => false,
-                );
+
+        SizedBox(height: 18),
+
+        _supportCard(),
+
+        SizedBox(height: 16),
+
+        OutlinedButton.icon(
+          onPressed: () => widget.onTab?.call(5),
+          icon: Icon(Icons.favorite_border),
+          label: Text('خطة الأمان الشخصية'),
+        ),
+
+        SizedBox(height: 10),
+
+        OutlinedButton.icon(
+          onPressed: () async {
+            await AuthSession.clear();
+
+            if (context.mounted) {
+              Widget targetScreen;
+
+              if (kIsWeb) {
+                targetScreen = const WebHomeScreen();
+              } else if (
+                defaultTargetPlatform == TargetPlatform.android ||
+                defaultTargetPlatform == TargetPlatform.iOS
+              ) {
+                targetScreen = const MobileHomeScreen();
+              } else {
+                targetScreen = const DesktopHomeScreen();
               }
-            },
-            icon: Icon(Icons.logout),
-            label: Text('تسجيل الخروج'),
+
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(builder: (_) => targetScreen),
+                (_) => false,
+              );
+            }
+          },
+          icon: Icon(Icons.logout),
+          label: Text('تسجيل الخروج'),
+        ),
+
+        SizedBox(height: 22),
+
+        Text(
+          'أداة دعم وتأمل أولية، وليست تشخيصًا أو خدمة طوارئ.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: AppColors.muted,
+            fontSize: 14,
           ),
-          SizedBox(height: 22),
-          Text(
-            'أداة دعم وتأمل أولية، وليست تشخيصًا أو خدمة طوارئ.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.muted, fontSize: 14),
-          ),
-        ],
-      );
-    },
-  );
+        ),
+      ],
+    );
+  },
+);
 
   Widget _profileDataCard() => AppCard(
     child: Column(
