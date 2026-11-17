@@ -11,23 +11,23 @@ class _ChatScreenState extends State<ChatScreen> {
   final store = EunoiaStore.instance;
   final input = TextEditingController();
   final scroll = ScrollController();
-  static const greeting = 'أهلًا بيكي في «احكي» 🤍\nأنا مساحة تجريبية أسمعك وأساعدك ترتبي أفكارك. تحبي تحكيلي إيه شاغل بالك؟';
+  static const greeting = 'أهلًا بيك في «احكي» 🤍\nأنا مساحة تجريبية أسمعك وأساعدك ترتب أفكارك. تحب تحكي لي إيه شاغل بالك؟';
   void send() async {
     final text = input.text.trim(); if (text.isEmpty) return;
     input.clear(); store.chat.add({'from': 'user', 'text': text});
     final normalized = text.replaceAll(RegExp('[إأآ]'), 'ا').replaceAll('ى', 'ي');
     String reply;
-    if (['انتحر', 'أقتل نفسي', 'اذي نفسي', 'أؤذي نفسي', 'مش عايزة أعيش'].any(normalized.contains)) {
-      reply = 'أنا آسفة إنك بتمري بالوجع ده. سلامتك أهم حاجة دلوقتي. لو في خطر مباشر، ماتفضليش لوحدك: روحي لشخص قريب أو لمكان آمن واتصلي بالطوارئ المحلية فورًا. يونويا مش خدمة طوارئ.';
-      WidgetsBinding.instance.addPostFrameCallback((_) => showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: Text('خلّينا نركز على سلامتك'), content: Text('لو في خطر فوري، اتصلي بالطوارئ المحلية أو خلي حد قريب يفضل معاكي. يونويا مش خدمة طوارئ.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('حاضر'))])));
+    if (['انتحر', 'أقتل نفسي', 'اذي نفسي', 'أؤذي نفسي', 'مش عايز أعيش', 'مش عايزة أعيش'].any(normalized.contains)) {
+      reply = 'أنا آسف إنك بتمر بالوجع ده. سلامتك أهم حاجة دلوقتي. لو في خطر مباشر، ماتفضلش لوحدك: روح لشخص قريب أو لمكان آمن واتصل بالطوارئ المحلية فورًا. يونويا مش خدمة طوارئ.';
+      WidgetsBinding.instance.addPostFrameCallback((_) => showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: Text('خلّينا نركز على سلامتك'), content: Text('لو في خطر فوري، اتصل بالطوارئ المحلية أو خلي حد قريب يفضل معاك. يونويا مش خدمة طوارئ.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('حاضر'))])));
     } else if (RegExp('نوم|مرهق|تعب|إرهاق').hasMatch(text)) {
-      reply = 'واضح إن الراحة شاغلة بالك. إيه تغيير صغير ممكن يسهّل عليكي الليلة؟';
+      reply = 'واضح إن الراحة شاغلة بالك. إيه تغيير صغير ممكن يسهّل عليك الليلة؟';
     } else if (RegExp('شغل|دراسة|امتحان|جامعة').hasMatch(text)) {
-      reply = 'ضغط الشغل أو الدراسة ممكن يبقى تقيل. إيه أول خطوة صغيرة تقدري تعمليها من غير ما تحلي كل حاجة مرة واحدة؟';
+      reply = 'ضغط الشغل أو الدراسة ممكن يبقى تقيل. إيه أول خطوة صغيرة تقدر تعملها من غير ما تحل كل حاجة مرة واحدة؟';
     } else if (RegExp('قلق|خايف|توتر').hasMatch(text)) {
-      reply = 'القلق مرهق فعلًا. تحبي نجرب نفس هادي سوا، ولا تفضلي تكملي حكي؟';
+      reply = 'القلق مرهق فعلًا. تحب نجرب نفس هادي سوا، ولا تفضل تكمل حكي؟';
     } else {
-      reply = 'شكرًا إنك حكيتيلي. تحبي تقوليلي أكتر عن الجزء اللي مأثر عليكي؟';
+      reply = 'شكرًا إنك حكيت لي. تحب تقول لي أكتر عن الجزء اللي مأثر عليك؟';
     }
     store.chat.add({'from': 'bot', 'text': reply}); await store.save(); if (mounted) setState(() {});
   }
@@ -39,8 +39,8 @@ class _ChatScreenState extends State<ChatScreen> {
     super.dispose();
   }
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) => Column(children: [
-        Padding(padding: EdgeInsets.fromLTRB(20, 16, 20, 8), child: PageHeading(eyebrow: 'مساحة كلام من غير أحكام', title: 'احكي', subtitle: 'خدي راحتك في الكلام. مش لازم ترتبي أفكارك.')),
+  Widget build(BuildContext context) => Column(children: [
+        Padding(padding: EdgeInsets.fromLTRB(20, 16, 20, 8), child: PageHeading(eyebrow: 'مساحة كلام من غير أحكام', title: 'احكي', subtitle: 'خد راحتك في الكلام. مش لازم ترتب أفكارك.')),
         Expanded(child: Center(child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: 900),
           child: Container(
@@ -52,18 +52,18 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(child: ListView(padding: EdgeInsets.symmetric(vertical: 12), children: [
                 for (final m in (store.chat.isEmpty ? [{'from': 'bot', 'text': greeting}] : store.chat)) Align(
                   alignment: m['from'] == 'user' ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(margin: EdgeInsets.symmetric(vertical: 6), padding: EdgeInsets.all(14), constraints: BoxConstraints(maxWidth: constraints.maxWidth < 520 ? constraints.maxWidth * .72 : 520), decoration: BoxDecoration(color: m['from'] == 'user' ? AppColors.gold : AppColors.surface2, borderRadius: BorderRadius.circular(18)), child: Text(m['text'] ?? '', textAlign: TextAlign.right, style: TextStyle(color: m['from'] == 'user' ? AppColors.forestDark : AppColors.cream))),
+                  child: Container(margin: EdgeInsets.symmetric(vertical: 6), padding: EdgeInsets.all(14), constraints: const BoxConstraints(maxWidth: 520), decoration: BoxDecoration(color: m['from'] == 'user' ? AppColors.gold : AppColors.surface2, borderRadius: BorderRadius.circular(18)), child: Text(m['text'] ?? '', textAlign: TextAlign.right, style: TextStyle(color: m['from'] == 'user' ? AppColors.forestDark : AppColors.cream))),
                 ),
               ])),
               Row(children: [
-                Expanded(child: TextField(controller: input, textAlign: TextAlign.right, maxLength: 1000, onSubmitted: (_) => send(), decoration: InputDecoration(counterText: '', hintText: 'اكتبي اللي حابة تحكيه...', border: OutlineInputBorder(borderRadius: BorderRadius.circular(18))))),
+                Expanded(child: TextField(controller: input, textAlign: TextAlign.right, maxLength: 1000, onSubmitted: (_) => send(), decoration: InputDecoration(counterText: '', hintText: 'اكتب اللي حابب تحكيه...', border: OutlineInputBorder(borderRadius: BorderRadius.circular(18))))),
                 SizedBox(width: 8),
                 IconButton.filled(onPressed: send, icon: Icon(Icons.send)),
               ]),
               SizedBox(height: 4),
-              Text('ردود تجريبية جاهزة؛ الخدمة ليست متصلة فعليًا بـ NLP أو RAG. لا تكتبي معلومات تعريفية حساسة.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 11)),
+              Text('ردود تجريبية جاهزة؛ الخدمة ليست متصلة فعليًا بـ NLP أو RAG. لا تكتب معلومات تعريفية حساسة.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 11)),
             ]),
           ),
         ))),
-      ]));
+      ]);
 }

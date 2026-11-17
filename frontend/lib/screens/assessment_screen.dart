@@ -7,11 +7,11 @@ class AssessmentScreen extends StatefulWidget { AssessmentScreen({super.key}); @
 
 class _AssessmentScreenState extends State<AssessmentScreen> {
   final questions = const [
-    'خلال الأيام اللي فاتت، قد إيه حسّيتي إنك قادرة تهدي نفسك؟',
-    'قد إيه لقيتي وقت لحاجة بتريحك؟',
-    'هل قدرتي تطلبي دعم لما احتجتيه؟',
-    'قد إيه كان النوم والراحة مناسبين ليكي؟',
-    'إيه خطوة صغيرة تقدري تجربيها لنفسك؟',
+    'خلال الأيام اللي فاتت، قد إيه حسّيت إنك قادر تهدى نفسك؟',
+    'قد إيه لقيت وقت لحاجة بتريحك؟',
+    'هل قدرت تطلب دعم لما احتجته؟',
+    'قد إيه كان النوم والراحة مناسبين ليك؟',
+    'إيه خطوة صغيرة تقدر تجربها لنفسك؟',
     'هل كان فيه لحظات أمل أو امتنان؟',
     'إيه أكتر حاجة محتاجة اهتمام منك دلوقتي؟',
   ];
@@ -26,7 +26,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     store.assessments.add({'date': DateTime.now().toIso8601String(), 'answers': answers});
     await store.save();
     if (!mounted) return;
-    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: Text('خلصتي المتابعة'), content: Text('إجاباتك تساعدك ترجعي لأفكارك، من غير تشخيص أو حكم. خدي اللي نافعك وسيبي الباقي.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('تمام'))]));
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(title: Text('خلّصت المتابعة'), content: Text('إجاباتك تساعدك ترجع لأفكارك، من غير تشخيص أو حكم. خد اللي نافعك وسيب الباقي.'), actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('تمام'))]));
     if (mounted) Navigator.pop(context);
   }
 
@@ -34,7 +34,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text('متابعة اختيارية')),
         body: ListView(padding: EdgeInsets.all(22), children: [
-          Text('أسئلة تساعدك تلاحظي', textAlign: TextAlign.right, style: TextStyle(color: AppColors.gold, fontSize: 27, fontWeight: FontWeight.bold)),
+          Text('أسئلة تساعدك تلاحظ', textAlign: TextAlign.right, style: TextStyle(color: AppColors.gold, fontSize: 27, fontWeight: FontWeight.bold)),
           Text('الأسئلة اختيارية، ومش اختبار تشخيصي. مفيش درجة نجاح أو رسوب.', textAlign: TextAlign.right, style: TextStyle(color: AppColors.muted, height: 1.6)),
           SizedBox(height: 20),
           LinearProgressIndicator(value: (index + 1) / 5, color: AppColors.gold, backgroundColor: AppColors.border),

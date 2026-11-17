@@ -56,8 +56,8 @@ class AppTheme {
           borderSide: BorderSide(color: AppColors.border),
         ),
       ),
-       textTheme: GoogleFonts.amiriTextTheme(ThemeData(brightness: brightness).textTheme).apply(bodyColor: AppColors.cream, displayColor: AppColors.cream),
-      fontFamily: GoogleFonts.amiri().fontFamily,
+       textTheme: GoogleFonts.cairoTextTheme(ThemeData(brightness: brightness).textTheme).apply(bodyColor: AppColors.cream, displayColor: AppColors.cream),
+      fontFamily: GoogleFonts.cairo().fontFamily,
     );
   }
 }

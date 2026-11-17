@@ -7,12 +7,12 @@ class SafetyScreen extends StatefulWidget { const SafetyScreen({super.key}); @ov
 class _SafetyScreenState extends State<SafetyScreen> {
   final store = EunoiaStore.instance;
   final fields = const {
-    'warning': ('علامات بتفهمني إني محتاجة أهدى', 'إيه العلامات اللي بتلاحظيها؟'),
-    'calm': ('حاجات بتساعدني أهدى', 'اكتبي اختياراتك هنا...'),
+    'warning': ('علامات بتفهمني إني محتاج أهدى', 'إيه العلامات اللي بتلاحظها؟'),
+    'calm': ('حاجات بتساعدني أهدى', 'اكتب اختياراتك هنا...'),
     'safePlaces': ('أماكن بحس فيها بأمان', 'مكان أو نشاط ممكن يساعدك...'),
-    'people': ('أشخاص أقدر أكلمهم', 'اسم أو رقم شخص تثقي فيه...'),
+    'people': ('أشخاص أقدر أكلمهم', 'اسم أو رقم شخص تثق فيه...'),
     'support': ('مختص أو خدمة دعم أقدر أوصل لها', 'بيانات تواصلك...'),
-    'emergency': ('رقم الطوارئ المحلي', 'اكتبي الرقم المناسب لمكانك...'),
+    'emergency': ('رقم الطوارئ المحلي', 'اكتب الرقم المناسب لمكانك...'),
   };
   late final Map<String, TextEditingController> controllers = {for (final e in fields.entries) e.key: TextEditingController(text: store.safety[e.key] ?? '')};
 
@@ -25,13 +25,13 @@ class _SafetyScreenState extends State<SafetyScreen> {
   }
   @override
   Widget build(BuildContext context) => ListView(padding: EdgeInsets.all(20), children: [
-          Text('اكتبي خطواتك وقت الضغط', textAlign: TextAlign.right, style: TextStyle(color: AppColors.gold, fontSize: 26, fontWeight: FontWeight.bold)),
-          Text('اكتبي خطوات عملية ترجعي لها. تقدري تعدليها في أي وقت.', textAlign: TextAlign.right, style: TextStyle(color: AppColors.muted)),
+          Text('اكتب خطواتك وقت الضغط', textAlign: TextAlign.right, style: TextStyle(color: AppColors.gold, fontSize: 26, fontWeight: FontWeight.bold)),
+          Text('اكتب خطوات عملية ترجع لها. تقدر تعدلها في أي وقت.', textAlign: TextAlign.right, style: TextStyle(color: AppColors.muted)),
           SizedBox(height: 14),
-          Container(padding: EdgeInsets.all(14), decoration: BoxDecoration(color: Color(0xFF392F2B), borderRadius: BorderRadius.circular(16)), child: Text('لو في خطر فوري، أو مش قادرة تحافظي على سلامتك، اتصلي بالطوارئ المحلية أو توجهي لأقرب قسم طوارئ وخلي شخص موثوق معاكي. يونويا مش خدمة طوارئ.', textAlign: TextAlign.right, style: TextStyle(color: Color(0xFFF3D9D1)))),
+          Container(padding: EdgeInsets.all(14), decoration: BoxDecoration(color: Color(0xFF392F2B), borderRadius: BorderRadius.circular(16)), child: Text('لو في خطر فوري، أو مش قادر تحافظ على سلامتك، اتصل بالطوارئ المحلية أو توجه لأقرب قسم طوارئ وخلي شخص موثوق معاك. يونويا مش خدمة طوارئ.', textAlign: TextAlign.right, style: TextStyle(color: Color(0xFFF3D9D1)))),
           SizedBox(height: 12),
-          LayoutBuilder(builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 900 ? 3 : constraints.maxWidth >= 580 ? 2 : 1;
+          LayoutBuilder(builder: (context, _) {
+            const columns = 3;
             return Container(
               padding: EdgeInsets.all(18),
               decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.border), borderRadius: BorderRadius.circular(24)),
@@ -52,7 +52,7 @@ class _SafetyScreenState extends State<SafetyScreen> {
                   )],
                 ),
                 SizedBox(height: 18),
-                Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () async { for (final e in controllers.entries) { store.safety[e.key] = e.value.text.trim(); } await store.save(); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطة الأمان اتحفظت.'))); }, child: Text('احفظي الخطة'))),
+                Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: () async { for (final e in controllers.entries) { store.safety[e.key] = e.value.text.trim(); } await store.save(); if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطة الأمان اتحفظت.'))); }, child: Text('احفظ الخطة'))),
                 SizedBox(height: 8),
                 Text('خطة الأمان محفوظة على هذا الجهاز فقط، وليست خدمة طوارئ.', textAlign: TextAlign.right, style: TextStyle(color: AppColors.muted, fontSize: 12)),
               ]),

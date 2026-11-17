@@ -1,16 +1,5 @@
 
-// const appTabs = [
-//   (Icons.home_outlined, 'الرئيسية'),
-//   (Icons.edit_note, 'يومياتي'),
-//   (Icons.auto_awesome, 'احكي'),
-//   (Icons.donut_small, 'تقييمي'),
-//   (Icons.person_outline, 'ملفي'),
-
-//      assets/images/EUNOIA_LOGO.jpeg
-// ];
-
-// ignore_for_file: prefer_initializing_formals, prefer_const_constructors_in_immutables
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../data/eunoia_store.dart';
 import '../theme/app_theme.dart';
@@ -51,37 +40,126 @@ class AppScaffold extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final Widget child;
 
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, constraints) {
-          final desktop = constraints.maxWidth > 850;
+  bool _isMobileDevice(BuildContext context) {
+    if (kIsWeb) {
+      return MediaQuery.of(context).size.width < 768;
+    }
+    return defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+  }
 
-          return Scaffold(
-            backgroundColor: AppColors.background,
-            body: SafeArea(
-              child: desktop
-                  ? Row(
-                      children: [
-                        _sidebar(context),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              _desktopTopbar(context),
-                              Expanded(child: _content()),
-                            ],
-                          ),
-                        ),
-                      ],
-                    )
-                  : Column(
-                      children: [
-                        _mobileTopbar(context),
-                        Expanded(child: _content()),
-                      ],
-                    ),
+  @override
+  Widget build(BuildContext context) {
+    if (_isMobileDevice(context)) {
+      return _buildMobileScaffold(context);
+    }
+    return _buildDesktopScaffold(context);
+  }
+
+  // ================= MOBILE LAYOUT =================
+  Widget _buildMobileScaffold(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.rail,
+        elevation: 0,
+        centerTitle: false,
+        title: BrandMark(
+          light: AppColors.darkMode,
+          compact: true,
+          arabic: true,
+        ),
+        actions: [
+          IconButton(
+            onPressed: () => onSelect(5),
+            icon: Icon(
+              Icons.favorite_border,
+              color: AppColors.gold,
             ),
-            bottomNavigationBar: desktop ? null : _mobileNavigation(),
+            tooltip: 'خطة الأمان',
+          ),
+          ThemeToggleButton(compact: true),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SafeArea(
+        top: false,
+        child: child,
+      ),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: AppColors.rail,
+          border: Border(
+            top: BorderSide(
+              color: AppColors.border.withValues(alpha: .35),
+            ),
+          ),
+        ),
+        child: BottomNavigationBar(
+          currentIndex: selectedIndex >= appTabs.length ? 0 : selectedIndex,
+          onTap: onSelect,
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: AppColors.rail,
+          selectedItemColor: AppColors.gold,
+          unselectedItemColor: AppColors.muted,
+          selectedFontSize: 12,
+          unselectedFontSize: 11,
+          elevation: 0,
+          items: [
+            for (int i = 0; i < appTabs.length; i++)
+              BottomNavigationBarItem(
+                icon: appTabs[i].image != null
+                    ? Image.asset(
+                        appTabs[i].image!,
+                        width: 22,
+                        height: 22,
+                        fit: BoxFit.contain,
+                      )
+                    : Icon(appTabs[i].icon!),
+                activeIcon: appTabs[i].image != null
+                    ? Image.asset(
+                        appTabs[i].image!,
+                        width: 24,
+                        height: 24,
+                        fit: BoxFit.contain,
+                      )
+                    : Icon(appTabs[i].icon!, color: AppColors.gold),
+                label: appTabs[i].label,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ================= DESKTOP / WEB LAYOUT =================
+  Widget _buildDesktopScaffold(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          const designWidth = 1180.0;
+          final page = SizedBox(
+            width: constraints.maxWidth < designWidth ? designWidth : constraints.maxWidth,
+            height: constraints.maxHeight,
+            child: Scaffold(
+              backgroundColor: AppColors.background,
+              body: SafeArea(
+                child: Row(
+                  children: [
+                    _sidebar(context),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          _desktopTopbar(context),
+                          Expanded(child: _content()),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           );
+          if (constraints.maxWidth >= designWidth) return page;
+          return SingleChildScrollView(scrollDirection: Axis.horizontal, child: page);
         },
       );
 
@@ -125,49 +203,6 @@ class AppScaffold extends StatelessWidget {
                   tooltip: 'خطة الأمان',
                 ),
                 ThemeToggleButton(),
-                IconButton(
-                  onPressed: () => _about(context),
-                  icon: Icon(
-                    Icons.info_outline,
-                    color: AppColors.gold,
-                  ),
-                  tooltip: 'عن يونويا',
-                ),
-              ],
-            ),
-          ],
-        ),
-      );
-
-  Widget _mobileTopbar(BuildContext context) => Container(
-        height: 58,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: AppColors.border.withValues(alpha: .35),
-            ),
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            BrandMark(
-              light: AppColors.darkMode,
-              compact: true,
-              arabic: true,
-            ),
-            Row(
-              children: [
-                IconButton(
-                  onPressed: () => onSelect(5),
-                  icon: Icon(
-                    Icons.favorite_border,
-                    color: AppColors.gold,
-                  ),
-                  tooltip: 'خطة الأمان',
-                ),
-                ThemeToggleButton(compact: true),
                 IconButton(
                   onPressed: () => _about(context),
                   icon: Icon(
@@ -230,7 +265,7 @@ class AppScaffold extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    'افتكري دايمًا',
+                    'افتكر دايمًا',
                     style: TextStyle(
                       color: AppColors.gold,
                       fontSize: 12,
@@ -250,7 +285,7 @@ class AppScaffold extends StatelessWidget {
                   TextButton(
                     onPressed: () => onSelect(5),
                     child: Text(
-                      'افتحي خطة الأمان ←',
+                      'افتح خطة الأمان ←',
                       style: TextStyle(
                         color: AppColors.gold,
                         fontSize: 11,
@@ -349,35 +384,6 @@ class AppScaffold extends StatelessWidget {
     );
   }
 
-  Widget _mobileNavigation() => NavigationBar(
-        selectedIndex: selectedIndex < appTabs.length ? selectedIndex : 0,
-        onDestinationSelected: onSelect,
-        backgroundColor: AppColors.rail,
-        indicatorColor: AppColors.gold,
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => TextStyle(
-            color: states.contains(WidgetState.selected)
-                ? AppColors.gold
-                : AppColors.muted,
-            fontSize: 11,
-          ),
-        ),
-        destinations: [
-          for (final tab in appTabs)
-            NavigationDestination(
-              icon: tab.image != null
-                  ? Image.asset(
-                      tab.image!,
-                      width: 24,
-                      height: 24,
-                      fit: BoxFit.contain,
-                    )
-                  : Icon(tab.icon!),
-              label: tab.label,
-            ),
-        ],
-      );
-
   void _about(BuildContext context) => showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -409,7 +415,7 @@ class AppScaffold extends StatelessWidget {
   }
 
   String _profileName() => EunoiaStore.instance.name.isEmpty
-      ? 'صاحبة المساحة'
+      ? 'صاحب المساحة'
       : EunoiaStore.instance.name;
 
   String _firstLetter() => EunoiaStore.instance.name.isEmpty

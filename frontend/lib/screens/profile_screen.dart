@@ -2,12 +2,15 @@
 
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/auth_session.dart';
 import '../data/eunoia_store.dart';
-import 'auth_screen.dart';
+import 'desktop_home_screen.dart';
+import 'mobile_home_screen.dart';
+import 'web_home_screen.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_scaffold.dart';
 
@@ -46,15 +49,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final wide = constraints.maxWidth >= 900;
+    builder: (context, _) {
+      const wide = true;
       return ListView(
         padding: EdgeInsets.all(wide ? 28 : 18),
         children: [
           PageHeading(
             eyebrow: 'مساحتك وإعداداتك',
             title: 'ملفي الشخصي',
-            subtitle: 'اختاري إيه اللي يخلي استخدامك ليونويا أريح وأأمن.',
+            subtitle: 'اختَر إيه اللي يخلي استخدامك ليونويا أريح وأأمن.',
           ),
           SizedBox(height: 20),
           if (wide)
@@ -83,7 +86,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
           OutlinedButton.icon(
             onPressed: () async {
               await AuthSession.clear();
-              if (context.mounted) Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => AuthScreen()), (_) => false);
+              if (context.mounted) {
+                Widget targetScreen;
+                if (kIsWeb) {
+                  targetScreen = const WebHomeScreen();
+                } else if (defaultTargetPlatform == TargetPlatform.android ||
+                    defaultTargetPlatform == TargetPlatform.iOS) {
+                  targetScreen = const MobileHomeScreen();
+                } else {
+                  targetScreen = const DesktopHomeScreen();
+                }
+                Navigator.pushAndRemoveUntil(
+                  context,
+                  MaterialPageRoute(builder: (_) => targetScreen),
+                  (_) => false,
+                );
+              }
             },
             icon: Icon(Icons.logout),
             label: Text('تسجيل الخروج'),
@@ -114,7 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
         SizedBox(height: 12),
         Text(
-          'اسم تحبي نناديكي بيه',
+          'اسم تحب نناديك بيه',
           textAlign: TextAlign.right,
           style: TextStyle(color: AppColors.muted, fontSize: 16),
         ),
@@ -131,11 +149,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               store.name = nameController.text.trim();
               await store.save();
             },
-            child: Text('احفظي التعديلات'),
+            child: Text('احفظ التعديلات'),
           ),
         ),
         Text(
-          'استخدمي اسم مستعار لو حابة. البيانات محفوظة محليًا في النموذج.',
+          'استخدم اسم مستعار لو حابب. البيانات محفوظة محليًا في النموذج.',
           textAlign: TextAlign.right,
           style: TextStyle(color: AppColors.muted, fontSize: 14),
         ),
@@ -161,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: SwitchListTile(
             title: Text('تذكير لطيف', textAlign: TextAlign.right),
             subtitle: Text(
-              'تذكير أسبوعي إنك تاخدي لحظة لنفسك',
+              'تذكير أسبوعي إنك تاخد لحظة لنفسك',
               textAlign: TextAlign.right,
             ),
             value: store.reminders,
@@ -192,7 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: ListTile(
             title: Text('تصدير بياناتك', textAlign: TextAlign.right),
             subtitle: Text(
-              'نزّلي نسخة من اليوميات والتسجيلات',
+              'نزّل نسخة من اليوميات والتسجيلات',
               textAlign: TextAlign.right,
             ),
             trailing: Icon(Icons.download_outlined),
@@ -219,7 +237,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('متأكدة تمسحي بياناتك؟'),
+        title: Text('متأكد تمسح بياناتك؟'),
         content: Text('الحذف هيمسح اليوميات والتسجيلات وخطة الأمان من الجهاز.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text('إلغاء')),
@@ -234,7 +252,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 });
               }
             },
-            child: Text('امسحي البيانات'),
+            child: Text('امسح البيانات'),
           ),
         ],
       ),
@@ -246,7 +264,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'شخص دعم تثقي فيه',
+          'شخص دعم تثق فيه',
           textAlign: TextAlign.right,
           style: TextStyle(
             color: AppColors.gold,
@@ -255,7 +273,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         Text(
-          'اختياري: احفظي رقم شخص قريب منك. واتساب يفتح مسودة تراجعيها بنفسك قبل الإرسال.',
+          'اختياري: احفظ رقم شخص قريب منك. واتساب يفتح مسودة تراجعها بنفسك قبل الإرسال.',
           textAlign: TextAlign.right,
           style: TextStyle(color: AppColors.muted, fontSize: 15),
         ),
@@ -279,7 +297,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               );
               await store.save();
             },
-            child: Text('احفظي الرقم'),
+            child: Text('احفظ الرقم'),
           ),
         ),
       ],

@@ -28,11 +28,11 @@ class _JournalScreenState extends State<JournalScreen> {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
-        final wide = MediaQuery.sizeOf(context).width > 850;
+        const wide = true;
         return ListView(
           padding: EdgeInsets.fromLTRB(wide ? 72 : 20, wide ? 38 : 20, wide ? 72 : 20, 90),
           children: [
-            PageHeading(eyebrow: 'كلماتك ومساحتك', title: 'يومياتي', subtitle: 'اكتبي عن إحساسك اليوم أو الفترة اللي فاتت. اكتبي اللي ييجي في بالك، حتى لو مش مرتب.'),
+            PageHeading(eyebrow: 'كلماتك ومساحتك', title: 'يومياتي', subtitle: 'اكتب عن إحساسك اليوم أو الفترة اللي فاتت. اكتب اللي ييجي في بالك، حتى لو مش مرتب.'),
             SizedBox(height: 18),
             wide
                 ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Expanded(child: _editor()), SizedBox(width: 17), Expanded(child: _entries())])
@@ -45,18 +45,18 @@ class _JournalScreenState extends State<JournalScreen> {
         Text('إيه اللي شاغل بالك؟', style: TextStyle(color: AppColors.gold, fontSize: 20, fontWeight: FontWeight.bold)),
         Text('إيه اللي حصل؟ وإيه أكتر حاجة محتاجة اهتمام منك؟', textAlign: TextAlign.right, style: TextStyle(color: AppColors.muted)),
         SizedBox(height: 10),
-        TextField(controller: controller, maxLength: 1800, maxLines: 6, textAlign: TextAlign.right, decoration: InputDecoration(hintText: 'أنا حاسة بـ... اليومين دول...', filled: true, fillColor: AppColors.rail, border: OutlineInputBorder())),
-        SizedBox(height: 8), Text('اختاري إحساس أو أكتر (اختياري)', style: TextStyle(color: AppColors.gold)),
+        TextField(controller: controller, maxLength: 1800, maxLines: 6, textAlign: TextAlign.right, decoration: InputDecoration(hintText: 'أنا حاسس بـ... اليومين دول...', filled: true, fillColor: AppColors.rail, border: OutlineInputBorder())),
+        SizedBox(height: 8), Text('اختَر إحساس أو أكتر (اختياري)', style: TextStyle(color: AppColors.gold)),
         Wrap(alignment: WrapAlignment.end, children: feelings.map((f) => FilterChip(label: Text(f), selected: selected.contains(f), onSelected: (v) => setState(() => v ? selected.add(f) : selected.remove(f))).marginOnly(left: 4, top: 4)).toList()),
-        Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: saveEntry, child: Text('احفظي اليومية'))),
+        Align(alignment: Alignment.centerRight, child: FilledButton(onPressed: saveEntry, child: Text('احفظ اليومية'))),
         Text('اليوميات محفوظة على نفس الجهاز. مفيش تحليل نفسي فعلي للكلام هنا.', textAlign: TextAlign.right, style: TextStyle(color: AppColors.muted, fontSize: 12)),
       ]));
 
   Widget _entries() => AppCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('ملاحظاتك الأخيرة · ${store.entries.length} يومية', style: TextStyle(color: AppColors.gold, fontSize: 19, fontWeight: FontWeight.bold)),
-        if (store.entries.isEmpty) Text('لما تحفظي أول يومية، هتلاقيها هنا.', style: TextStyle(color: AppColors.muted))
+        if (store.entries.isEmpty) Text('لما تحفظ أول يومية، هتلاقيها هنا.', style: TextStyle(color: AppColors.muted))
         else ...store.entries.reversed.take(8).map((e) => ListTile(contentPadding: EdgeInsets.zero, title: Text(e['text'] ?? '', textAlign: TextAlign.right), subtitle: Text((e['feelings'] as List? ?? []).join(' · '), textAlign: TextAlign.right), trailing: Icon(Icons.edit_note, color: AppColors.coral))),
-        if (store.entries.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AssessmentScreen())), child: Text('ابدئي أسئلة المتابعة الاختيارية'))),
+        if (store.entries.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AssessmentScreen())), child: Text('ابدأ أسئلة المتابعة الاختيارية'))),
       ]));
 }
 
