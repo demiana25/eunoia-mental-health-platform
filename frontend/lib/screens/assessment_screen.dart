@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../data/eunoia_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/cinematic_background.dart';
 
 // ignore: prefer_const_constructors_in_immutables
 class AssessmentScreen extends StatefulWidget { AssessmentScreen({super.key}); @override State<AssessmentScreen> createState() => _AssessmentScreenState(); }
@@ -13,7 +14,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
     'قد إيه كان النوم والراحة مناسبين ليك؟',
     'إيه خطوة صغيرة تقدر تجربها لنفسك؟',
     'هل كان فيه لحظات أمل أو امتنان؟',
-    'إيه أكتر حاجة محتاجة اهتمام منك دلوقتي؟',
+    'إيه أكتر حاجة محتاج اهتمام منك دلوقتي؟',
   ];
   final answers = <int>[];
   int index = 0;
@@ -33,7 +34,7 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text('متابعة اختيارية')),
-        body: ListView(padding: EdgeInsets.all(22), children: [
+        body: CinematicBackground(child: ListView(padding: EdgeInsets.all(22), children: [
           Text('أسئلة تساعدك تلاحظ', textAlign: TextAlign.right, style: TextStyle(color: AppColors.gold, fontSize: 27, fontWeight: FontWeight.bold)),
           Text('الأسئلة اختيارية، ومش اختبار تشخيصي. مفيش درجة نجاح أو رسوب.', textAlign: TextAlign.right, style: TextStyle(color: AppColors.muted, height: 1.6)),
           SizedBox(height: 20),
@@ -45,6 +46,6 @@ class _AssessmentScreenState extends State<AssessmentScreen> {
           SizedBox(height: 22),
           for (int i = 0; i < choices.length; i++) Padding(padding: EdgeInsets.only(bottom: 9), child: OutlinedButton(onPressed: () => next(i), child: Text(choices[i]))),
           SizedBox(height: 12), Text('فحوصات صغيرة للفهم الذاتي. ليست أداة تشخيص معتمدة.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 12)),
-        ]),
+        ])),
       );
 }

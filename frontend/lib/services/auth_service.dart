@@ -18,7 +18,7 @@ class AuthService {
           defaultValue: 'http://192.168.1.8:3000',
         ));
 
-  /// For a physical device, use the computer's LAN IP. Android emulator uses
+  /// For a physical device, use the computer's LAN IP. Android emulator uses    
   /// 10.0.2.2; iOS simulator can use localhost.
   final Uri baseUrl;
   final http.Client _client = http.Client();

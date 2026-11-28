@@ -1,16 +1,12 @@
-
-
-
 import 'package:flutter/material.dart';
 
 import '../data/eunoia_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_scaffold.dart';
-import 'assessment_screen.dart';
+import 'chat_screen.dart';
 
 class JournalScreen extends StatefulWidget {
-  JournalScreen({super.key, this.onTab});
-
+  const JournalScreen({super.key, this.onTab});
   final ValueChanged<int>? onTab;
 
   @override
@@ -18,280 +14,316 @@ class JournalScreen extends StatefulWidget {
 }
 
 class _JournalScreenState extends State<JournalScreen> {
-  final controller = TextEditingController();
-  final selected = <String>{};
-
-  final feelings = const [
-    'قلق', 'حزن', 'ضغط', 'هدوء',
-    'أمل', 'إرهاق', 'وحدة', 'امتنان'
-  ];
-
   final store = EunoiaStore.instance;
+  final gratitudeController = TextEditingController();
+  final progressControllers = <String, TextEditingController>{};
+  final expanded = <String>{};
 
-  Future<void> saveEntry() async {
-    final text = controller.text.trim();
+  @override
+  void initState() {
+    super.initState();
+    store.addListener(_refresh);
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveGratitude() async {
+    final text = gratitudeController.text.trim();
     if (text.isEmpty) return;
-
     store.entries.add({
       'id': DateTime.now().microsecondsSinceEpoch.toString(),
+      'kind': 'gratitude',
       'text': text,
-      'feelings': selected.toList(),
+      'feelings': <String>['امتنان'],
       'date': DateTime.now().toIso8601String(),
     });
-
-    controller.clear();
-    selected.clear();
-
+    gratitudeController.clear();
     await store.save();
-
-    if (mounted) {
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم حفظ يوميتك بنجاح 🤍')),
-      );
-    }
   }
+
+  Future<void> _saveProgress(Map<String, dynamic> problem) async {
+    final id = problem['id']?.toString() ?? '';
+    final text = (progressControllers[id]?.text ?? '').trim();
+    if (text.isEmpty) {
+      _notice('اكتب إيه اللي حصل من آخر مرة.');
+      return;
+    }
+    final now = DateTime.now();
+    final updates = (problem['updates'] as List? ?? <dynamic>[])
+        .cast<Map<String, dynamic>>();
+    updates.add({'date': now.toIso8601String(), 'text': text});
+    problem['updates'] = updates;
+    problem['progress'] =
+        (((problem['progress'] as num?)?.toInt() ?? 0) + 20).clamp(0, 95);
+    store.entries.add({
+      'id': now.microsecondsSinceEpoch.toString(),
+      'kind': 'update',
+      'problemId': id,
+      'date': now.toIso8601String(),
+      'text': 'متابعة المشكلة: $text',
+      'feelings': <String>[],
+    });
+    progressControllers[id]?.clear();
+    await store.save();
+    if (mounted) _notice('اتسجلت خطوة جديدة في تقدمك.');
+  }
+
+  Future<void> _markResolved(Map<String, dynamic> problem) async {
+    final now = DateTime.now();
+    problem['status'] = 'resolved';
+    problem['progress'] = 100;
+    final updates = (problem['updates'] as List? ?? <dynamic>[])
+        .cast<Map<String, dynamic>>();
+    updates.add({'date': now.toIso8601String(), 'text': 'المشكلة اتحلت.'});
+    problem['updates'] = updates;
+    await store.save();
+  }
+
+  Future<void> _followWithEunoia(Map<String, dynamic> problem) async {
+    final id = problem['id']?.toString() ?? '';
+    if ((progressControllers[id]?.text ?? '').trim().isNotEmpty) {
+      await _saveProgress(problem);
+    }
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('متابعة مع يونويا')),
+          body: ChatScreen(problem: problem),
+        ),
+      ),
+    );
+  }
+
+  void _notice(String message) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
 
   @override
   void dispose() {
-    controller.dispose();
+    store.removeListener(_refresh);
+    gratitudeController.dispose();
+    for (final controller in progressControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 768;
-
-        return ListView(
-          padding: EdgeInsets.fromLTRB(
-            wide ? 45 : 18,
-            wide ? 30 : 18,
-            wide ? 45 : 18,
-            90,
+  Widget build(BuildContext context) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 42),
+        children: [
+          PageHeading(
+            eyebrow: 'كلماتك ومساحتك',
+            title: 'يومياتي',
+            subtitle: 'مشاكلك وخطواتك الصغيرة ومساحة للحاجات اللي فرّحتك.',
           ),
-          children: [
-            PageHeading(
-              eyebrow: 'كلماتك ومساحتك',
-              title: 'يومياتي',
-              subtitle:
-                  'اكتب عن إحساسك اليوم أو الفترة اللي فاتت. اكتب اللي ييجي في بالك، حتى لو مش مرتب.',
+          const SizedBox(height: 18),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('المشاكل اللي سجلتيها',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        color: AppColors.gold,
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                if (store.problemPlans.isEmpty)
+                  Text('لما تفكي مشكلة، هتظهر هنا مع إجاباتك وموعد المراجعة.',
+                      textAlign: TextAlign.right,
+                      style: TextStyle(color: AppColors.muted))
+                else
+                  ...store.problemPlans.reversed.map(_problemCard),
+              ],
             ),
+          ),
+          const SizedBox(height: 16),
+          _gratitudeCard(),
+        ],
+      );
 
-            SizedBox(height: 22),
+  Widget _problemCard(Map<String, dynamic> problem) {
+    final id = problem['id']?.toString() ?? '';
+    final controller =
+        progressControllers.putIfAbsent(id, TextEditingController.new);
+    final isExpanded = expanded.contains(id);
+    final resolved = problem['status'] == 'resolved';
+    final progress =
+        resolved ? 100 : ((problem['progress'] as num?)?.toInt() ?? 0);
+    final due = DateTime.tryParse(problem['dueAt']?.toString() ?? '');
+    final answers = (problem['answers'] as List? ?? const [])
+        .map((e) => e.toString())
+        .toList();
+    final updates = problem['updates'] as List? ?? const [];
+    final lastUpdate = updates.isEmpty ? null : updates.last as Map;
 
-            if (wide)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _editor()),
-                  SizedBox(width: 18),
-                  Expanded(child: _entries()),
-                ],
-              )
-            else
-              Column(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: AppColors.rail,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('المشكلة: ${problem['title'] ?? ''}',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+                color: AppColors.cream,
+                fontWeight: FontWeight.bold,
+                fontSize: 16)),
+        if (answers.length > 1 || answers.length > 2) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                color: AppColors.surface.withValues(alpha: .6),
+                borderRadius: BorderRadius.circular(14)),
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _editor(),
-                  SizedBox(height: 18),
-                  _entries(),
-                ],
-              ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _editor() {
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'إيه اللي شاغل بالك؟',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: AppColors.gold,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
+                  if (answers.length > 1)
+                    Text('أكتر جزء شاغلني: ${answers[1]}',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: AppColors.muted, height: 1.6)),
+                  if (answers.length > 2)
+                    Text('اللي أتمنى يتغير: ${answers[2]}',
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: AppColors.muted, height: 1.6)),
+                ]),
           ),
-
-          SizedBox(height: 6),
-
-          Text(
-            'إيه اللي حصل؟ وإيه أكتر حاجة محتاجة اهتمام منك؟',
+        ],
+        const SizedBox(height: 8),
+        Text('موعد المراجعة: ${due == null ? 'بعد أسبوع' : _date(due)}',
             textAlign: TextAlign.right,
-            style: TextStyle(color: AppColors.muted),
-          ),
-
-          SizedBox(height: 14),
-
+            style: TextStyle(color: AppColors.coral, fontSize: 11)),
+        if (isExpanded) ...[
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+                child: Text('نسبة التقدم',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        color: AppColors.cream, fontWeight: FontWeight.bold))),
+            Text('$progress%',
+                style: TextStyle(
+                    color: resolved ? const Color(0xFF8BBF96) : AppColors.gold,
+                    fontSize: 19,
+                    fontWeight: FontWeight.bold)),
+          ]),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(
+              value: progress / 100,
+              minHeight: 7,
+              color: resolved ? const Color(0xFF8BBF96) : AppColors.gold,
+              backgroundColor: AppColors.border,
+              borderRadius: BorderRadius.circular(8)),
+          const SizedBox(height: 10),
+          Text(
+              lastUpdate == null
+                  ? 'إيه اللي حصل من آخر مرة؟'
+                  : 'آخر مرة: ${lastUpdate['text']}',
+              textAlign: TextAlign.right,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: AppColors.muted, fontSize: 12)),
+          const SizedBox(height: 8),
           TextField(
             controller: controller,
-            maxLength: 1800,
-            minLines: 5,
-            maxLines: 8,
+            minLines: 2,
+            maxLines: 4,
             textAlign: TextAlign.right,
             textDirection: TextDirection.rtl,
-            keyboardType: TextInputType.multiline,
-            decoration: InputDecoration(
-              hintText: 'أنا حاسس بـ... اليومين دول...',
-              hintTextDirection: TextDirection.rtl,
-              filled: true,
-              fillColor: AppColors.rail,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-            ),
+            decoration: const InputDecoration(
+                hintText: 'اكتب إيه اللي حصل من آخر مرة...'),
           ),
-
-          SizedBox(height: 8),
-
-          Text(
-            'اختَر إحساس أو أكتر (اختياري)',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: AppColors.gold,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          SizedBox(height: 8),
-
+          const SizedBox(height: 8),
           Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 4,
-            runSpacing: 4,
-            children: feelings.map((f) {
-              return FilterChip(
-                label: Text(f),
-                selected: selected.contains(f),
-                onSelected: (value) {
-                  setState(() {
-                    if (value) {
-                      selected.add(f);
-                    } else {
-                      selected.remove(f);
-                    }
-                  });
-                },
-              );
-            }).toList(),
-          ),
-
-          SizedBox(height: 16),
-
-          SizedBox(
-            height: 48,
-            child: FilledButton(
-              onPressed: saveEntry,
-              child: Text('احفظ اليومية'),
-            ),
-          ),
-
-          SizedBox(height: 12),
-
-          Text(
-            'اليوميات محفوظة على نفس الجهاز. مفيش تحليل نفسي فعلي للكلام هنا.',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: AppColors.muted,
-              fontSize: 12,
-              height: 1.6,
-            ),
-          ),
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => _followWithEunoia(problem),
+                  icon: const Icon(Icons.chat_bubble_outline),
+                  label: const Text('تابعيها مع يونويا'),
+                ),
+                FilledButton.tonalIcon(
+                  onPressed: () => _saveProgress(problem),
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('احفظي التقدم'),
+                ),
+              ]),
         ],
-      ),
-    );
-  }
-
-  Widget _entries() {
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'ملاحظاتك الأخيرة · ${store.entries.length} يومية',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: AppColors.gold,
-              fontSize: 19,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          SizedBox(height: 14),
-
-          if (store.entries.isEmpty)
-            Text(
-              'لما تحفظ أول يومية، هتلاقيها هنا.',
-              textAlign: TextAlign.right,
-              style: TextStyle(color: AppColors.muted),
+        const SizedBox(height: 4),
+        Row(children: [
+          if (!resolved)
+            TextButton.icon(
+              onPressed: () => _markResolved(problem),
+              icon: const Icon(Icons.check_circle_outline, size: 17),
+              label: const Text('المشكلة اتحلت'),
             )
           else
-            ...store.entries.reversed.take(8).map((e) {
-              final feelingsList = e['feelings'] as List? ?? [];
-
-              return Container(
-                margin: EdgeInsets.only(bottom: 10),
-                padding: EdgeInsets.all(13),
-                decoration: BoxDecoration(
-                  color: AppColors.rail,
-                  borderRadius: BorderRadius.circular(15),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      e['text'] ?? '',
-                      textAlign: TextAlign.right,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                        color: AppColors.cream,
-                        height: 1.7,
-                      ),
-                    ),
-
-                    if (feelingsList.isNotEmpty) ...[
-                      SizedBox(height: 8),
-                      Text(
-                        feelingsList.join(' · '),
-                        textAlign: TextAlign.right,
-                        style: TextStyle(
-                          color: AppColors.gold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            }),
-
-          if (store.entries.isNotEmpty) ...[
-            SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AssessmentScreen(),
-                    ),
-                  );
-                },
-                child: Text('ابدأ أسئلة المتابعة الاختيارية'),
-              ),
-            ),
-          ],
-        ],
-      ),
+            Text('المشكلة اتحلت ✓', style: TextStyle(color: AppColors.gold)),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: () => setState(
+                () => isExpanded ? expanded.remove(id) : expanded.add(id)),
+            icon: Icon(
+                isExpanded ? Icons.expand_less : Icons.trending_up_rounded,
+                size: 18),
+            label: Text(isExpanded ? 'إخفاء سجل التقدم' : 'سجل تقدمك'),
+          ),
+        ]),
+      ]),
     );
   }
+
+  Widget _gratitudeCard() => AppCard(
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('مساحة الامتنان',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  color: AppColors.coral, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 5),
+          Text('إيه حاجة صغيرة فرّحتك النهارده؟',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  color: AppColors.gold,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 10),
+          TextField(
+            controller: gratitudeController,
+            textAlign: TextAlign.right,
+            textDirection: TextDirection.rtl,
+            decoration:
+                const InputDecoration(hintText: 'حتى لو تفصيلة بسيطة...'),
+          ),
+          Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.tonalIcon(
+                  onPressed: _saveGratitude,
+                  icon: const Icon(Icons.favorite_border),
+                  label: const Text('احفظي اللحظة'))),
+          for (final entry in store.entries
+              .where((e) => e['kind'] == 'gratitude')
+              .toList()
+              .reversed
+              .take(3))
+            Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: Text('♡  ${entry['text']}',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(color: AppColors.muted))),
+        ]),
+      );
+
+  String _date(DateTime date) => '${date.day}/${date.month}/${date.year}';
 }

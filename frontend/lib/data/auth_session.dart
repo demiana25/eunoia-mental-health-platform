@@ -23,8 +23,18 @@ class AuthSession {
   static Future<String?> get token async =>
       (await SharedPreferences.getInstance()).getString(_tokenKey);
 
-  static Future<bool> get isLoggedIn async =>
-      (await email) != null && (await token) != null;
+  /// Reload from the platform store before deciding the first screen. This
+  /// avoids relying on a stale in-memory preferences cache after a fresh run.
+  static Future<String?> readEmail() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final savedEmail = prefs.getString(_emailKey)?.trim();
+    return savedEmail == null || savedEmail.isEmpty ? null : savedEmail;
+  }
+
+  // The saved account remains selected until the user explicitly logs out.
+  // A missing/expired API token should not send him back through onboarding.
+  static Future<bool> get isLoggedIn async => (await readEmail()) != null;
 
   static Future<void> clear() async {
     final prefs = await SharedPreferences.getInstance();

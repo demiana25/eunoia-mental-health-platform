@@ -11,13 +11,16 @@ class EunoiaStore extends ChangeNotifier {
   String name = '';
   String contact = '';
   bool reminders = false;
-  bool dark = true;
+  bool dark = false;
   int breathSessions = 0;
   final List<Map<String, dynamic>> moods = [];
   final List<Map<String, dynamic>> entries = [];
   final List<Map<String, dynamic>> assessments = [];
+  final List<Map<String, dynamic>> problemPlans = [];
   final List<Map<String, String>> chat = [];
+  final List<Map<String, String>> chatSessions = [];
   final Map<String, String> safety = {};
+  final Set<int> favoriteDailyMessages = {};
 
   Future<void> activateAccount(String email, {String? accountName}) async {
     _accountKey = 'eunoia-account-v1-${email.trim().toLowerCase()}';
@@ -53,19 +56,52 @@ class EunoiaStore extends ChangeNotifier {
       reminders = d['reminders'] ?? false;
       dark = d['dark'] ?? dark;
       breathSessions = d['breathSessions'] ?? 0;
-      moods..clear()..addAll(List<Map<String, dynamic>>.from(d['moods'] ?? []));
-      entries..clear()..addAll(List<Map<String, dynamic>>.from(d['entries'] ?? []));
-      assessments..clear()..addAll(List<Map<String, dynamic>>.from(d['assessments'] ?? []));
-      chat..clear()..addAll(List<Map<String, String>>.from((d['chat'] ?? []).map((e) => Map<String, String>.from(e))));
-      safety..clear()..addAll(Map<String, String>.from(d['safety'] ?? {}));
+      moods
+        ..clear()
+        ..addAll(List<Map<String, dynamic>>.from(d['moods'] ?? []));
+      entries
+        ..clear()
+        ..addAll(List<Map<String, dynamic>>.from(d['entries'] ?? []));
+      assessments
+        ..clear()
+        ..addAll(List<Map<String, dynamic>>.from(d['assessments'] ?? []));
+      problemPlans
+        ..clear()
+        ..addAll(List<Map<String, dynamic>>.from(d['problemPlans'] ?? []));
+      chat
+        ..clear()
+        ..addAll(List<Map<String, String>>.from(
+            (d['chat'] ?? []).map((e) => Map<String, String>.from(e))));
+      chatSessions
+        ..clear()
+        ..addAll(List<Map<String, String>>.from(
+            (d['chatSessions'] ?? []).map((e) => Map<String, String>.from(e))));
+      safety
+        ..clear()
+        ..addAll(Map<String, String>.from(d['safety'] ?? {}));
+      favoriteDailyMessages
+        ..clear()
+        ..addAll((d['favoriteDailyMessages'] ?? const <dynamic>[])
+            .map((value) => value as int));
     } catch (_) {
       _reset();
     }
   }
 
   void _reset() {
-    name = ''; contact = ''; reminders = false; dark = true; breathSessions = 0;
-    moods.clear(); entries.clear(); assessments.clear(); chat.clear(); safety.clear();
+    name = '';
+    contact = '';
+    reminders = false;
+    dark = false;
+    breathSessions = 0;
+    moods.clear();
+    entries.clear();
+    assessments.clear();
+    problemPlans.clear();
+    chat.clear();
+    chatSessions.clear();
+    safety.clear();
+    favoriteDailyMessages.clear();
   }
 
   Future<void> save() async {
@@ -73,11 +109,23 @@ class EunoiaStore extends ChangeNotifier {
     await prefs.setBool('eunoia_dark_mode', dark);
     final key = _accountKey;
     if (key != null) {
-      await prefs.setString(key, jsonEncode({
-        'name': name, 'contact': contact, 'reminders': reminders, 'dark': dark,
-        'breathSessions': breathSessions, 'moods': moods, 'entries': entries,
-        'assessments': assessments, 'chat': chat, 'safety': safety,
-      }));
+      await prefs.setString(
+          key,
+          jsonEncode({
+            'name': name,
+            'contact': contact,
+            'reminders': reminders,
+            'dark': dark,
+            'breathSessions': breathSessions,
+            'moods': moods,
+            'entries': entries,
+            'assessments': assessments,
+            'problemPlans': problemPlans,
+            'chat': chat,
+            'chatSessions': chatSessions,
+            'safety': safety,
+            'favoriteDailyMessages': favoriteDailyMessages.toList(),
+          }));
     }
     notifyListeners();
   }

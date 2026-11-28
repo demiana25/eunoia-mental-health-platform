@@ -43,11 +43,10 @@ class _EunoiaAppState extends State<EunoiaApp> {
   Future<Widget> _resolveInitialScreen() async {
     await store.load();
 
-    final email = await AuthSession.email;
-    final token = await AuthSession.token;
+    final email = await AuthSession.readEmail();
 
     // المستخدم مسجل الدخول
-    if (email != null && token != null) {
+    if (email != null) {
       await store.activateAccount(email);
       return DashboardScreen();
     }

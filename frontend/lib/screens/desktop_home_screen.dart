@@ -141,7 +141,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
             onPressed: () => _openAuth(true),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.gold,
-              foregroundColor: AppColors.forestDark,
+              foregroundColor: Colors.white,
             ),
             child: const Text('ابدأ الآن'),
           ),
@@ -214,7 +214,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                           label: const Text('ابدأ مساحتك'),
                           style: FilledButton.styleFrom(
                             backgroundColor: AppColors.gold,
-                            foregroundColor: AppColors.forestDark,
+                            foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 25,
                               vertical: 19,
@@ -379,7 +379,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
 
     return Container(
       key: _featuresKey,
-      padding: const EdgeInsets.symmetric(horizontal: 65, vertical: 75),
+              padding: const EdgeInsets.symmetric(horizontal: 65, vertical: 48),
       color: AppColors.rail.withValues(alpha: .55),
       child: Center(
         child: ConstrainedBox(
@@ -408,9 +408,9 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                 gridDelegate:
                     const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 3,
-                  crossAxisSpacing: 18,
-                  mainAxisSpacing: 18,
-                  childAspectRatio: 1.55,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 2.15,
                 ),
                 itemBuilder: (context, i) {
                   final item = items[i];
@@ -473,7 +473,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                 onPressed: () => _openAuth(true),
                 style: FilledButton.styleFrom(
                   backgroundColor: AppColors.gold,
-                  foregroundColor: AppColors.forestDark,
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 30,
                     vertical: 18,

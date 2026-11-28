@@ -181,7 +181,7 @@ class _MobileHomeScreenState extends State<MobileHomeScreen> {
             label: const Text('ابدأ مساحتك'),
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.gold,
-              foregroundColor: AppColors.forestDark,
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
               ),

@@ -60,7 +60,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
-    _name.dispose(); _email.dispose(); _password.dispose(); _phone.dispose();
+    _name.dispose();
+    _email.dispose();
+    _password.dispose();
+    _phone.dispose();
     _service.close();
     super.dispose();
   }
@@ -71,15 +74,22 @@ class _AuthScreenState extends State<AuthScreen> {
     try {
       final email = _email.text.trim().toLowerCase();
       final result = isRegister
-          ? await _service.register(name: _name.text, email: email, password: _password.text, emergencyPhone: _phone.text)
+          ? await _service.register(
+              name: _name.text,
+              email: email,
+              password: _password.text,
+              emergencyPhone: _phone.text)
           : await _service.login(email: email, password: _password.text);
       final user = Map<String, dynamic>.from(result['user'] as Map);
       await AuthSession.save(email: email, token: result['token'] as String);
-      await EunoiaStore.instance.activateAccount(email, accountName: user['name'] as String?);
+      await EunoiaStore.instance
+          .activateAccount(email, accountName: user['name'] as String?);
       if (!mounted) return;
-      Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (_) => DashboardScreen()), (_) => false);
+      Navigator.pushAndRemoveUntil(context,
+          MaterialPageRoute(builder: (_) => DashboardScreen()), (_) => false);
     } on AuthApiException catch (e) {
-      final backendError = e.errors.isNotEmpty ? e.errors.first['message'] as String? : null;
+      final backendError =
+          e.errors.isNotEmpty ? e.errors.first['message'] as String? : null;
       _notice(backendError ?? _translateError(e.message));
     } catch (_) {
       _notice('تعذر الاتصال بالباك. تأكد من تشغيله ومن عنوان IP الكمبيوتر.');
@@ -89,107 +99,380 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   String _translateError(String message) {
-    if (message == 'Email already registered') return 'البريد مسجل بالفعل. سجّل الدخول بدل إنشاء حساب جديد.';
-    if (message == 'Invalid email or password') return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
-    if (message == 'Account exists. Sign in with your password to link Google securely later.') return 'هذا البريد له حساب بالفعل. سجّل الدخول بكلمة المرور.';
+    if (message == 'Email already registered') {
+      return 'البريد مسجل بالفعل. سجّل الدخول بدل إنشاء حساب جديد.';
+    }
+    if (message == 'Invalid email or password') {
+      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+    }
+    if (message ==
+        'Account exists. Sign in with your password to link Google securely later.') {
+      return 'هذا البريد له حساب بالفعل. سجّل الدخول بكلمة المرور.';
+    }
     return message;
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
-    body: CinematicBackground(
-      child: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-              child: Row(
-                children: [
-                  IconButton(onPressed: () => _navigateHome(context), icon: Icon(Icons.arrow_forward, color: AppColors.gold)),
-                  BrandMark(light: AppColors.darkMode, compact: true, arabic: true),
-                  const Spacer(),
-                  ThemeToggleButton(compact: true),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: AppColors.gold.withValues(alpha: 0.35)),
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(isRegister ? 'افسح مساحة لنفسك' : 'أهلًا بعودتك', textAlign: TextAlign.right, style: TextStyle(color: AppColors.coral, fontSize: 16, fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 8),
-                            Text(isRegister ? 'ابدأ بهدوء.' : 'سعداء برؤيتك.', textAlign: TextAlign.right, style: TextStyle(color: AppColors.cream, fontSize: 36, fontWeight: FontWeight.w800)),
-                            const SizedBox(height: 8),
-                            Text(isRegister ? 'بضع تفاصيل، ثم تصبح مساحتك الخاصة جاهزة.' : 'مساحتك الشخصية بانتظارك.', textAlign: TextAlign.right, style: TextStyle(color: AppColors.muted, fontSize: 16, height: 1.6)),
-                            const SizedBox(height: 22),
-                            Container(height: 52, padding: const EdgeInsets.all(4), decoration: BoxDecoration(color: AppColors.rail, borderRadius: BorderRadius.circular(28), border: Border.all(color: AppColors.border)), child: Row(children: [_tab('إنشاء حساب', true), _tab('تسجيل الدخول', false)])),
-                            const SizedBox(height: 18),
-                            if (isRegister) ...[
-                              _field('اسمك', 'بماذا نناديك؟', Icons.person_outline, controller: _name, validator: (v) => (v?.trim().length ?? 0) < 2 ? 'اكتب اسمًا من حرفين على الأقل' : null),
-                              const SizedBox(height: 14),
-                            ],
-                            _field('البريد الإلكتروني', 'you@example.com', Icons.mail_outline, controller: _email, keyboard: TextInputType.emailAddress, validator: (v) => !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch((v ?? '').trim()) ? 'اكتب بريدًا إلكترونيًا صحيحًا' : null),
-                            const SizedBox(height: 14),
-                            _field('كلمة المرور', '8 أحرف على الأقل', Icons.lock_outline, controller: _password, obscure: hidePassword, suffix: IconButton(onPressed: () => setState(() => hidePassword = !hidePassword), icon: Icon(hidePassword ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: AppColors.muted)), validator: (v) {
-                              final p = v ?? '';
-                              if (p.isEmpty) return 'اكتب كلمة المرور';
-                              if (isRegister && (p.length < 8 || p.length > 72 || !RegExp(r'[A-Z]').hasMatch(p) || !RegExp(r'[a-z]').hasMatch(p) || !RegExp(r'[0-9]').hasMatch(p))) return '8 أحرف على الأقل، وبها حرف كبير وصغير ورقم';
-                              return null;
-                            }),
-                            if (isRegister) ...[
-                              const SizedBox(height: 14),
-                              _field('رقم الطوارئ', '+201001234567', Icons.phone_outlined, controller: _phone, keyboard: TextInputType.phone, validator: (v) => !RegExp(r'^\+[1-9]\d{7,14}$').hasMatch((v ?? '').trim()) ? 'اكتب الرقم بصيغة دولية مثل +201001234567' : null),
-                            ],
-                            if (!isRegister) Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => _notice('استعادة كلمة المرور غير متاحة في الباك حاليًا'), child: Text('نسيت كلمة المرور؟', style: TextStyle(color: AppColors.gold, fontWeight: FontWeight.bold)))),
-                            const SizedBox(height: 18),
-                            SizedBox(
-                              height: 52,
-                              child: FilledButton(
-                                onPressed: busy ? null : _submit,
-                                style: FilledButton.styleFrom(backgroundColor: AppColors.gold, foregroundColor: AppColors.forestDark, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
-                                child: Text(busy ? 'جارٍ الاتصال...' : (isRegister ? 'أنشئ مساحتي' : 'افتح مساحتي'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                              ),
+        backgroundColor: AppColors.background,
+        body: CinematicBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                  child: Row(
+                    children: [
+                      IconButton(
+                          onPressed: () => _navigateHome(context),
+                          icon:
+                              Icon(Icons.arrow_forward, color: AppColors.gold)),
+                      BrandMark(
+                          light: AppColors.darkMode,
+                          compact: true,
+                          arabic: true),
+                      const Spacer(),
+                      ThemeToggleButton(compact: true),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 560),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(28, 28, 28, 24),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(28),
+                            border: Border.all(
+                                color: AppColors.gold.withValues(alpha: 0.35)),
+                          ),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 420),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                              begin: const Offset(0, .12),
+                                              end: Offset.zero)
+                                          .animate(animation),
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: Text(
+                                      isRegister
+                                          ? 'افسح مساحة لنفسك'
+                                          : 'أهلًا بعودتك',
+                                      key: ValueKey('auth-eyebrow-$isRegister'),
+                                      textAlign: TextAlign.right,
+                                      style: TextStyle(
+                                          color: AppColors.coral,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold)),
+                                ),
+                                const SizedBox(height: 8),
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 460),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(
+                                              begin: const Offset(0, .12),
+                                              end: Offset.zero)
+                                          .animate(animation),
+                                      child: child,
+                                    ),
+                                  ),
+                                  child: Text(
+                                      isRegister
+                                          ? 'ابدأ بهدوء.'
+                                          : 'سعداء برؤيتك.',
+                                      key: ValueKey('auth-title-$isRegister'),
+                                      textAlign: TextAlign.right,
+                                      style: TextStyle(
+                                          color: AppColors.cream,
+                                          fontSize: 36,
+                                          fontWeight: FontWeight.w800)),
+                                ),
+                                const SizedBox(height: 8),
+                                AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 420),
+                                  transitionBuilder: (child, animation) =>
+                                      FadeTransition(
+                                          opacity: animation, child: child),
+                                  child: Text(
+                                      isRegister
+                                          ? 'بضع تفاصيل، ثم تصبح مساحتك الخاصة جاهزة.'
+                                          : 'مساحتك الشخصية بانتظارك.',
+                                      key: ValueKey('auth-copy-$isRegister'),
+                                      textAlign: TextAlign.right,
+                                      style: TextStyle(
+                                          color: AppColors.muted,
+                                          fontSize: 16,
+                                          height: 1.6)),
+                                ),
+                                const SizedBox(height: 22),
+                                Container(
+                                    height: 52,
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                        color: AppColors.rail,
+                                        borderRadius: BorderRadius.circular(28),
+                                        border: Border.all(
+                                            color: AppColors.border)),
+                                    child: Row(children: [
+                                      _tab('إنشاء حساب', true),
+                                      _tab('تسجيل الدخول', false)
+                                    ])),
+                                const SizedBox(height: 18),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 420),
+                                  curve: Curves.easeInOutCubic,
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 300),
+                                    child: isRegister
+                                        ? Padding(
+                                            key:
+                                                const ValueKey('register-name'),
+                                            padding: const EdgeInsets.only(
+                                                bottom: 14),
+                                            child: _field(
+                                                'اسمك',
+                                                'بماذا نناديك؟',
+                                                Icons.person_outline,
+                                                controller: _name,
+                                                validator: (v) => (v
+                                                                ?.trim()
+                                                                .length ??
+                                                            0) <
+                                                        2
+                                                    ? 'اكتب اسمًا من حرفين على الأقل'
+                                                    : null),
+                                          )
+                                        : const SizedBox(
+                                            key: ValueKey('login-name')),
+                                  ),
+                                ),
+                                _field('البريد الإلكتروني', 'you@example.com',
+                                    Icons.mail_outline,
+                                    controller: _email,
+                                    keyboard: TextInputType.emailAddress,
+                                    validator: (v) =>
+                                        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                                                .hasMatch((v ?? '').trim())
+                                            ? 'اكتب بريدًا إلكترونيًا صحيحًا'
+                                            : null),
+                                const SizedBox(height: 14),
+                                _field('كلمة المرور', '8 أحرف على الأقل',
+                                    Icons.lock_outline,
+                                    controller: _password,
+                                    obscure: hidePassword,
+                                    suffix: IconButton(
+                                        onPressed: () => setState(
+                                            () => hidePassword = !hidePassword),
+                                        icon: Icon(
+                                            hidePassword
+                                                ? Icons.visibility_off_outlined
+                                                : Icons.visibility_outlined,
+                                            color: AppColors.muted)),
+                                    validator: (v) {
+                                  final p = v ?? '';
+                                  if (p.isEmpty) {
+                                    return 'اكتب كلمة المرور';
+                                  }
+                                  if (isRegister &&
+                                      (p.length < 8 ||
+                                          p.length > 72 ||
+                                          !RegExp(r'[A-Z]').hasMatch(p) ||
+                                          !RegExp(r'[a-z]').hasMatch(p) ||
+                                          !RegExp(r'[0-9]').hasMatch(p))) {
+                                    return '8 أحرف على الأقل، وبها حرف كبير وصغير ورقم';
+                                  }
+                                  return null;
+                                }),
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 420),
+                                  curve: Curves.easeInOutCubic,
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 300),
+                                    child: isRegister
+                                        ? Padding(
+                                            key: const ValueKey(
+                                                'register-phone'),
+                                            padding:
+                                                const EdgeInsets.only(top: 14),
+                                            child: _field(
+                                                'رقم الطوارئ',
+                                                '+201001234567',
+                                                Icons.phone_outlined,
+                                                controller: _phone,
+                                                keyboard: TextInputType.phone,
+                                                validator: (v) => !RegExp(
+                                                            r'^\+[1-9]\d{7,14}$')
+                                                        .hasMatch(
+                                                            (v ?? '').trim())
+                                                    ? 'اكتب الرقم بصيغة دولية مثل +201001234567'
+                                                    : null),
+                                          )
+                                        : const SizedBox(
+                                            key: ValueKey('login-phone')),
+                                  ),
+                                ),
+                                if (!isRegister)
+                                  Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton(
+                                          onPressed: () => _notice(
+                                              'استعادة كلمة المرور غير متاحة في الباك حاليًا'),
+                                          child: Text('نسيت كلمة المرور؟',
+                                              style: TextStyle(
+                                                  color: AppColors.gold,
+                                                  fontWeight:
+                                                      FontWeight.bold)))),
+                                const SizedBox(height: 18),
+                                SizedBox(
+                                  height: 52,
+                                  child: FilledButton(
+                                    onPressed: busy ? null : _submit,
+                                    style: FilledButton.styleFrom(
+                                        backgroundColor: AppColors.gold,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(26))),
+                                    child: Text(
+                                        busy
+                                            ? 'جارٍ الاتصال...'
+                                            : (isRegister
+                                                ? 'أنشئ مساحتي'
+                                                : 'افتح مساحتي'),
+                                        style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 16)),
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                    'بالمتابعة، أنت توافق على استخدام يونويا لمعلوماتك بعناية. بلا تشخيص، بلا أحكام.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                        color: AppColors.muted,
+                                        fontSize: 13,
+                                        height: 1.6)),
+                              ],
                             ),
-                            const SizedBox(height: 16),
-                            Text('بالمتابعة، أنت توافق على استخدام يونويا لمعلوماتك بعناية. بلا تشخيص، بلا أحكام.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 13, height: 1.6)),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 
   Widget _tab(String label, bool register) {
     final selected = isRegister == register;
-    return Expanded(child: GestureDetector(onTap: () => setState(() => isRegister = register), child: Container(alignment: Alignment.center, decoration: BoxDecoration(color: selected ? AppColors.surface : Colors.transparent, borderRadius: BorderRadius.circular(28), boxShadow: selected ? [BoxShadow(color: Color(0x18000000), blurRadius: 8)] : null), child: Text(label, style: TextStyle(color: AppColors.cream, fontWeight: FontWeight.bold, fontSize: 16)))));
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => setState(() => isRegister = register),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 380),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.surface : Colors.transparent,
+            borderRadius: BorderRadius.circular(28),
+            boxShadow: selected
+                ? [
+                    BoxShadow(
+                        color: AppColors.gold.withValues(alpha: .14),
+                        blurRadius: 16,
+                        spreadRadius: 1)
+                  ]
+                : const [],
+          ),
+          child: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 300),
+            style: TextStyle(
+                color: selected ? AppColors.gold : AppColors.muted,
+                fontWeight: FontWeight.bold,
+                fontSize: 16),
+            child: Text(label),
+          ),
+        ),
+      ),
+    );
   }
 
-  Widget _field(String label, String hint, IconData icon, {required TextEditingController controller, TextInputType? keyboard, bool obscure = false, Widget? suffix, String? Function(String?)? validator}) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    Text(label, textAlign: TextAlign.right, style: TextStyle(color: AppColors.cream, fontSize: 16, fontWeight: FontWeight.bold)),
-    SizedBox(height: 8), TextFormField(controller: controller, keyboardType: keyboard, obscureText: obscure, textAlign: TextAlign.right, validator: validator, decoration: InputDecoration(hintText: hint, hintStyle: TextStyle(color: AppColors.muted), prefixIcon: Icon(icon, color: AppColors.muted), suffixIcon: suffix, filled: true, fillColor: AppColors.surface, contentPadding: EdgeInsets.symmetric(vertical: 18, horizontal: 20), border: OutlineInputBorder(borderRadius: BorderRadius.circular(40), borderSide: BorderSide(color: AppColors.border)), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(40), borderSide: BorderSide(color: AppColors.border)), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(40), borderSide: BorderSide(color: AppColors.forest, width: 1.5)), errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: AppColors.coral)), focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(22), borderSide: BorderSide(color: AppColors.coral))))
-  ]);
+  Widget _field(String label, String hint, IconData icon,
+          {required TextEditingController controller,
+          TextInputType? keyboard,
+          bool obscure = false,
+          Widget? suffix,
+          String? Function(String?)? validator}) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(label,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+                color: AppColors.cream,
+                fontSize: 16,
+                fontWeight: FontWeight.bold)),
+        SizedBox(height: 8),
+        TextFormField(
+            controller: controller,
+            keyboardType: keyboard,
+            obscureText: obscure,
+            textAlign: TextAlign.right,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _submit(),
+            validator: validator,
+            decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: TextStyle(color: AppColors.muted),
+                prefixIcon: Icon(icon, color: AppColors.muted),
+                suffixIcon: suffix,
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding:
+                    EdgeInsets.symmetric(vertical: 18, horizontal: 20),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(40),
+                    borderSide: BorderSide(color: AppColors.border)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(40),
+                    borderSide: BorderSide(color: AppColors.border)),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(40),
+                    borderSide:
+                        BorderSide(color: AppColors.forest, width: 1.5)),
+                errorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(22),
+                    borderSide: BorderSide(color: AppColors.coral)),
+                focusedErrorBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(22),
+                    borderSide: BorderSide(color: AppColors.coral))))
+      ]);
 
-  void _notice(String message) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message, textAlign: TextAlign.right), behavior: SnackBarBehavior.floating));
+  void _notice(String message) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(message, textAlign: TextAlign.right),
+          behavior: SnackBarBehavior.floating));
 }

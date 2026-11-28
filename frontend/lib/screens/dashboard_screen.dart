@@ -1,18 +1,21 @@
-
-
 // ignore_for_file: use_build_context_synchronously, prefer_const_constructors_in_immutables
 
 import 'package:flutter/material.dart';
 
 import '../data/eunoia_store.dart';
+import '../data/daily_messages.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_scaffold.dart';
 import 'breathing_screen.dart';
+import 'tension_relief_screen.dart';
 import 'chat_screen.dart';
 import 'journal_screen.dart';
 import 'profile_screen.dart';
 import 'rating_screen.dart';
 import 'safety_screen.dart';
+import 'problem_flow_screen.dart';
+import 'favorite_messages_screen.dart';
+import '../widgets/eunoia_bear.dart';
 
 class DashboardScreen extends StatefulWidget {
   DashboardScreen({super.key});
@@ -27,14 +30,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final store = EunoiaStore.instance;
 
   String? selectedMood;
+  bool _dailyMessageHovered = false;
 
-  final moods = const ['رايق', 'متوازن', 'قلقان', 'مضغوط'];
-
-  final moodIcons = const [
-    Icons.wb_sunny_outlined,
-    Icons.balance,
-    Icons.cloud_outlined,
-    Icons.umbrella_outlined,
+  final moods = const [
+    ('مبسوط', '😄'),
+    ('رايق', '😌'),
+    ('متوازن', '😐'),
+    ('قلقان', '😟'),
+    ('مضغوط', '😣'),
   ];
 
   @override
@@ -52,11 +55,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   void _refresh() {
     if (mounted) {
-      if (store.moods.isNotEmpty) {
-        selectedMood = store.moods.last['label'] as String?;
-      }
+      final today = DateUtils.dateOnly(DateTime.now());
+      final todayMoods = store.moods.where((mood) {
+        final date = DateTime.tryParse(mood['date']?.toString() ?? '');
+        return date != null && DateUtils.isSameDay(date, today);
+      }).toList();
+      selectedMood = todayMoods.isEmpty
+          ? null
+          : todayMoods.last['label'] as String?;
       setState(() {});
     }
+  }
+
+  Future<void> _selectMood(String mood) async {
+    final now = DateTime.now();
+    final today = DateUtils.dateOnly(now);
+    setState(() => selectedMood = mood);
+    store.moods.removeWhere((entry) {
+      final date = DateTime.tryParse(entry['date']?.toString() ?? '');
+      return date != null && DateUtils.isSameDay(date, today);
+    });
+    store.moods.add({'label': mood, 'date': now.toIso8601String()});
+    await store.save();
   }
 
   void _select(int i) {
@@ -72,6 +92,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       RatingScreen(),
       ProfileScreen(onTab: _select),
       SafetyScreen(),
+      const FavoriteMessagesScreen(),
     ];
 
     return AppScaffold(
@@ -82,515 +103,367 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  String _arabicToday() {
-    const weekdays = [
-      'الاثنين',
-      'الثلاثاء',
-      'الأربعاء',
-      'الخميس',
-      'الجمعة',
-      'السبت',
-      'الأحد'
-    ];
-
-    const months = [
-      'يناير',
-      'فبراير',
-      'مارس',
-      'أبريل',
-      'مايو',
-      'يونيو',
-      'يوليو',
-      'أغسطس',
-      'سبتمبر',
-      'أكتوبر',
-      'نوفمبر',
-      'ديسمبر'
-    ];
-
-    final now = DateTime.now();
-
-    return '${weekdays[now.weekday - 1]}، ${now.day} ${months[now.month - 1]}';
-  }
-
   // ================= HOME =================
 
-  Widget _home() => LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 768;
-
-          return ListView(
+  Widget _home() => LayoutBuilder(builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 768;
+        final items = [
+          (
+            'أنا سامعك',
+            'فضفض براحتك، من غير أحكام ولا استعجال.',
+            Icons.hearing_rounded,
+            2
+          ),
+          (
+            'فهم إحساسك',
+            'احكي اللي شاغلك وخد وقتك في ترتيب أفكارك.',
+            Icons.cloud_outlined,
+            2
+          ),
+          (
+            'فكّي المشكلة',
+            'نكتبها ونقسمها لخطوات صغيرة وواضحة.',
+            Icons.extension_rounded,
+            -1
+          ),
+        ];
+        return ListView(
             padding: EdgeInsets.fromLTRB(
-              wide ? 72 : 17,
-              wide ? 38 : 20,
-              wide ? 72 : 17,
-              90,
-            ),
+                wide ? 40 : 15, wide ? 28 : 14, wide ? 40 : 15, 36),
             children: [
-              PageHeading(
-                eyebrow: '${_arabicToday()} · مساحتك',
-                title: store.name.isEmpty
-    ? 'أهلًا بيك في يونويا 🤍'
-    : 'أهلًا بيك، يا ${store.name}',
-                subtitle: 'خد نفس، وابدأ من المكان اللي أنت فيه النهارده.',
-              ),
-
-              SizedBox(height: 25),
-
-              // HERO + MOOD
-              if (wide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              _moodTracker(),
+              const SizedBox(height: 14),
+              _dailyMessageCard(),
+              const SizedBox(height: 18),
+              _heroCard(),
+              const SizedBox(height: 28),
+              Text('إيه اللي محتاجه دلوقتي؟',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                      color: AppColors.cream,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold)),
+              Text('اختار اللي محتاجه دلوقتي',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: AppColors.muted)),
+              const SizedBox(height: 16),
+              LayoutBuilder(builder: (context, box) {
+                final columns =
+                    box.maxWidth > 880 ? 3 : (box.maxWidth > 550 ? 2 : 1);
+                return GridView.count(
+                  crossAxisCount: columns,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: columns == 1 ? 2.05 : 1.55,
                   children: [
-                    Expanded(flex: 8, child: _heroCard()),
-                    SizedBox(width: 17),
-                    Expanded(flex: 5, child: _moodCard()),
+                    for (final item in items)
+                      _quickCard(item.$1, item.$2, item.$3, item.$4)
                   ],
-                )
-              else
-                Column(
-                  children: [
-                    _heroCard(),
-                    SizedBox(height: 16),
-                    _moodCard(),
-                  ],
-                ),
-
-              SizedBox(height: 25),
-
-              Text(
-                'مساحتك للكتابة',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  color: AppColors.gold,
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              SizedBox(height: 12),
-
-              AppCard(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      Icons.edit_note,
-                      size: 38,
-                      color: AppColors.gold,
-                    ),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'إيه أكتر إحساس معاك اليومين دول؟',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              color: AppColors.gold,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 5),
-                          Text(
-                            'اكتب براحتك. دي يومياتك، مش محادثة.',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(color: AppColors.muted),
-                          ),
-                          TextButton(
-                            onPressed: () => _select(1),
-                            child: Text('اكتب ملاحظة ←'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              SizedBox(height: 18),
-
-              // SAFETY CARD
-              AppCard(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => _select(5),
-                      child: Text('افتح الخطة'),
-                    ),
-                    SizedBox(width: 12),
-                    Icon(
-                      Icons.favorite_border,
-                      color: AppColors.gold,
-                      size: 27,
-                    ),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'خطة الأمان',
-                            style: TextStyle(
-                              color: AppColors.coral,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(height: 5),
-                          Text(
-                            'جهّز خطوات تساعدك وقت اللزوم',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(
-                              color: AppColors.gold,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 18,
-                            ),
-                          ),
-                          Text(
-                            'اكتب اللي يطمنك ومين تقدر تكلمه.',
-                            textAlign: TextAlign.right,
-                            style: TextStyle(color: AppColors.muted),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              SizedBox(height: 24),
-
-              Text(
-                'حاجات بسيطة ممكن تساعد',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  color: AppColors.gold,
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              SizedBox(height: 12),
-
-              Builder(
-                builder: (context) {
-                  final count = wide ? 3 : 1;
-
-                  final items = [
-                    (
-                      'تنفّس على مهلك',
-                      'دقيقة أو دقيقتين من الشهيق والزفير الهادئ.',
-                      Icons.circle_outlined,
-                      'ابدأ',
-                      0
-                    ),
-                    (
-                      'فضفض على الورق',
-                      'اكتب اللي في بالك من غير ما ترتبه.',
-                      Icons.edit_note,
-                      'افتح يومياتي',
-                      1
-                    ),
-                    (
-                      'احكي شوية',
-                      'مساحة كلام تجريبية للمساندة والتفكير.',
-                      Icons.auto_awesome,
-                      'روح للحكي',
-                      2
-                    ),
-                  ];
-
-                  return GridView.count(
-                    crossAxisCount: count,
-                    shrinkWrap: true,
-                    physics: NeverScrollableScrollPhysics(),
-                    crossAxisSpacing: 14,
-                    mainAxisSpacing: 14,
-
-                    // زيادة المساحة الرأسية للكروت على الموبايل
-                    childAspectRatio: wide ? 1.35 : 1.65,
-
-                    children: [
-                      for (final item in items)
-                        _quickCard(
-                          item.$1,
-                          item.$2,
-                          item.$3,
-                          item.$4,
-                          item.$5,
-                        ),
-                    ],
-                  );
-                },
-              ),
+                );
+              }),
+              const SizedBox(height: 8),
+              Center(
+                  child: Text('♡ · خدها واحدة واحدة · EUNOIA',
+                      style: TextStyle(color: AppColors.muted, fontSize: 12))),
             ],
           );
-        },
+      });
+
+  Widget _moodTracker() => Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(23),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('حاسس بإيه دلوقتي؟',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                    color: AppColors.cream,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 5),
+            Text('اختار أقرب إحساس ليك، وتقدر تغيّره في أي وقت.',
+                textAlign: TextAlign.right,
+                style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            const SizedBox(height: 12),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final mood in moods)
+                  ChoiceChip(
+                    selected: selectedMood == mood.$1,
+                    onSelected: (_) => _selectMood(mood.$1),
+                    selectedColor: AppColors.gold.withValues(alpha: .24),
+                    backgroundColor: AppColors.rail,
+                    side: BorderSide(
+                      color: selectedMood == mood.$1
+                          ? AppColors.gold
+                          : AppColors.border,
+                    ),
+                    label: Text('${mood.$2}  ${mood.$1}'),
+                    labelStyle: TextStyle(
+                      color: selectedMood == mood.$1
+                          ? AppColors.gold
+                          : AppColors.cream,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
       );
 
   // ================= HERO CARD =================
 
-  Widget _heroCard() => AppCard(
-        color: AppColors.gold,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'خطوة صغيرة مقترحة',
-              style: TextStyle(
-                color: AppColors.forestDark,
-                fontSize: 12,
-              ),
-            ),
-
-            SizedBox(height: 6),
-
-            Text(
-              'ابدأ بتسجيل بسيط',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: AppColors.forestDark,
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            SizedBox(height: 5),
-
-            Text(
-              'سيب إحساس واحد ياخد مساحة. تمرين التنفس القصير ممكن يساعدك تهدى وتاخد لحظة لنفسك.',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: AppColors.forestDark,
-                height: 1.7,
-              ),
-            ),
-
-            SizedBox(height: 12),
-
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonalIcon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => BreathingScreen(),
-                    ),
-                  );
-                },
-                icon: Icon(Icons.arrow_back),
-                label: Text('ابدأ التدريب'),
-              ),
+  Widget _dailyMessageCard() {
+    final dayNumber = DateUtils.dateOnly(DateTime.now())
+        .difference(DateTime(2024, 1, 1))
+        .inDays;
+    final uplifting = selectedMood == 'مبسوط' || selectedMood == 'رايق';
+    final messageStart = selectedMood == null
+        ? 0
+        : uplifting
+            ? upliftingDailyMessageStart
+            : supportiveDailyMessageStart;
+    final messageCount = selectedMood == null
+        ? upliftingDailyMessageStart
+        : uplifting
+            ? supportiveDailyMessageStart - upliftingDailyMessageStart
+            : dailyMessages.length - supportiveDailyMessageStart;
+    final messageIndex = messageStart + (dayNumber % messageCount);
+    final message = dailyMessages[messageIndex];
+    final isFavorite = store.favoriteDailyMessages.contains(messageIndex);
+    return MouseRegion(
+      onEnter: (_) => setState(() => _dailyMessageHovered = true),
+      onExit: (_) => setState(() => _dailyMessageHovered = false),
+      cursor: SystemMouseCursors.click,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        transform: Matrix4.translationValues(0, _dailyMessageHovered ? -6 : 0, 0),
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: AppColors.gold.withValues(alpha: _dailyMessageHovered ? .72 : .32)),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.gold.withValues(alpha: _dailyMessageHovered ? .22 : .07),
+              blurRadius: _dailyMessageHovered ? 25 : 12,
+              spreadRadius: _dailyMessageHovered ? 1 : 0,
+              offset: Offset(0, _dailyMessageHovered ? 10 : 2),
             ),
           ],
         ),
-      );
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(Icons.wb_sunny_outlined, color: AppColors.gold),
+          const SizedBox(width: 9),
+          Expanded(child: Text('رسالة ليك النهارده', textAlign: TextAlign.right,
+              style: TextStyle(color: AppColors.gold, fontSize: 17, fontWeight: FontWeight.bold))),
+          IconButton(
+            tooltip: isFavorite ? 'إزالة من المفضلة' : 'حفظ في المفضلة',
+            onPressed: () async {
+              setState(() {
+                if (isFavorite) {
+                  store.favoriteDailyMessages.remove(messageIndex);
+                } else {
+                  store.favoriteDailyMessages.add(messageIndex);
+                }
+              });
+              await store.save();
+            },
+            icon: Icon(isFavorite ? Icons.favorite : Icons.favorite_border,
+                color: isFavorite ? AppColors.coral : AppColors.muted),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(message.text, textAlign: TextAlign.right,
+            style: TextStyle(color: AppColors.cream, fontSize: 19, fontWeight: FontWeight.w700, height: 1.7)),
+        const SizedBox(height: 5),
+        Text(message.note, textAlign: TextAlign.right,
+            style: TextStyle(color: AppColors.muted, height: 1.6)),
+      ]),
+      ),
+    );
+  }
 
-  // ================= MOOD CARD =================
-
-  Widget _moodCard() => AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'إحساسك دلوقتي عامل إيه؟',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: AppColors.gold,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-
-            SizedBox(height: 4),
-
-            Text(
-              'اختَر الأقرب ليك، من غير حكم.',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: AppColors.muted,
-                fontSize: 12,
-              ),
-            ),
-
-            SizedBox(height: 12),
-
-            GridView.count(
-              crossAxisCount: 4,
-              shrinkWrap: true,
-              physics: NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 7,
-              mainAxisSpacing: 7,
-
-              // تحسين ارتفاع مربعات المشاعر
-              childAspectRatio: 0.85,
-
-              children: List.generate(
-                moods.length,
-                (i) => InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () async {
-                    setState(() => selectedMood = moods[i]);
-
-                    store.moods.add({
-                      'label': moods[i],
-                      'date': DateTime.now().toIso8601String(),
-                    });
-
-                    await store.save();
-
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'سجلنا إحساسك. شكرًا إنك وقفت مع نفسك لحظة.',
-                          ),
+  Widget _heroCard() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 20),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: AppColors.gold.withValues(alpha: .25)),
+          boxShadow: [
+            BoxShadow(
+                color: AppColors.gold.withValues(alpha: .18),
+                blurRadius: 38,
+                spreadRadius: 1)
+          ],
+        ),
+        child: LayoutBuilder(builder: (context, box) {
+          final compact = box.maxWidth < 570;
+          final bear = const EunoiaBear();
+          final copy = Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('مساحة صغيرة ليك وسط الرحمة',
+                  style: TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              RichText(
+                  textAlign: TextAlign.right,
+                  text: TextSpan(
+                    style: TextStyle(
+                        color: AppColors.cream,
+                        fontSize: compact ? 27 : 35,
+                        fontWeight: FontWeight.bold,
+                        height: 1.35),
+                    children: [
+                      const TextSpan(text: 'حاسس إن دماغك '),
+                      TextSpan(
+                          text: 'مش متظبطة؟',
+                          style: TextStyle(color: AppColors.coral)),
+                      const TextSpan(
+                          text: '\nالدنيا ملخبطة ومش عارف تبدأ منين؟'),
+                    ],
+                  )),
+              const SizedBox(height: 10),
+              Text(
+                  'ولا يهمك... مش لازم تحلي كل حاجة دلوقتي، نهدى سوا وبعدها ناخدها واحدة واحدة.',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(color: AppColors.muted, height: 1.7)),
+              const SizedBox(height: 18),
+              Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const BreathingScreen())),
+                      icon: const Icon(Icons.air_rounded),
+                      label: const Text('ناخد نفس سوا'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const TensionReliefScreen(),
                         ),
-                      );
-                    }
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: selectedMood == moods[i]
-                          ? AppColors.surface2
-                          : AppColors.rail,
-                      border: Border.all(
-                        color: selectedMood == moods[i]
-                            ? AppColors.gold
-                            : AppColors.border,
-                        width: selectedMood == moods[i] ? 1.5 : 1,
                       ),
-                      borderRadius: BorderRadius.circular(16),
+                      icon: const Icon(Icons.accessibility_new_rounded),
+                      label: const Text('أخفف التوتر'),
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          moodIcons[i],
-                          size: 22,
-                          color: AppColors.gold,
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          moods[i],
-                          style: TextStyle(
-                            color: selectedMood == moods[i]
-                                ? AppColors.gold
-                                : AppColors.cream,
-                            fontSize: 11,
-                            fontWeight: selectedMood == moods[i]
-                                ? FontWeight.bold
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
-            SizedBox(height: 8),
-
-            Text(
-              store.moods.isEmpty
-                  ? 'مفيش إجابة صح أو غلط.'
-                  : 'تسجيلاتك بتساعدك تلاحظ التغيّر مع الوقت.',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: AppColors.muted,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
+                    OutlinedButton.icon(
+                        onPressed: () => _select(2),
+                        icon: const Icon(Icons.chat_bubble_outline),
+                        label: const Text('عايز أتكلم')),
+                  ]),
+            ],
+          );
+          return compact
+              ? Column(children: [bear, const SizedBox(height: 4), copy])
+              : Row(textDirection: TextDirection.ltr, children: [
+                  SizedBox(width: 215, child: bear),
+                  const SizedBox(width: 16),
+                  Expanded(child: copy)
+                ]);
+        }),
       );
 
   // ================= QUICK CARDS =================
 
-  Widget _quickCard(
-    String title,
-    String description,
-    IconData icon,
-    String action,
-    int tab,
-  ) {
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppColors.surface2,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(icon, color: AppColors.gold),
-          ),
-
-          SizedBox(height: 12),
-
-          Text(
-            title,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: AppColors.gold,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-
-          SizedBox(height: 5),
-
-          Expanded(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Text(
-                description,
+  Widget _quickCard(String title, String description, IconData icon, int tab) =>
+      _GlowHoverCard(
+        onTap: () {
+          if (tab == -1) {
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const ProblemFlowScreen()));
+          } else {
+            _select(tab);
+          }
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: AppColors.surface2,
+                    borderRadius: BorderRadius.circular(14)),
+                child: Icon(icon, color: AppColors.gold, size: 23)),
+            const SizedBox(height: 12),
+            Text(title,
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                  color: AppColors.muted,
-                  fontSize: 12,
-                  height: 1.5,
-                ),
-              ),
-            ),
-          ),
-
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () {
-                if (tab == 0) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => BreathingScreen(),
-                    ),
-                  );
-                } else {
-                  _select(tab);
-                }
-              },
-              child: Text(
-                '$action ←',
+                    color: AppColors.cream,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 5),
+            Text(description,
+                textAlign: TextAlign.right,
                 style: TextStyle(
-                  color: AppColors.gold,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
+                    color: AppColors.muted, fontSize: 13, height: 1.5)),
+          ],
+        ),
+      );
+}
+
+class _GlowHoverCard extends StatefulWidget {
+  const _GlowHoverCard({required this.child, required this.onTap});
+  final Widget child;
+  final VoidCallback onTap;
+  @override
+  State<_GlowHoverCard> createState() => _GlowHoverCardState();
+}
+
+class _GlowHoverCardState extends State<_GlowHoverCard> {
+  bool _hover = false;
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
+            padding: const EdgeInsets.all(19),
+            transform: Matrix4.translationValues(0, _hover ? -5 : 0, 0),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                  color: _hover
+                      ? AppColors.gold.withValues(alpha: .6)
+                      : AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.gold.withValues(alpha: _hover ? .24 : .12),
+                  blurRadius: _hover ? 26 : 16,
+                  spreadRadius: _hover ? 1 : 0,
+                )
+              ],
             ),
+            child: widget.child,
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      );
 }

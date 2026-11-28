@@ -1,9 +1,9 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../data/eunoia_store.dart';
 import '../theme/app_theme.dart';
 import 'brand_mark.dart';
+import 'cinematic_background.dart';
 import 'theme_toggle_button.dart';
 
 class AppTab {
@@ -21,7 +21,7 @@ class AppTab {
 const appTabs = [
   AppTab(icon: Icons.home_outlined, label: 'الرئيسية'),
   AppTab(icon: Icons.edit_note, label: 'يومياتي'),
-  AppTab(image: 'assets/images/EUNOIA_LOGO.jpeg', label: 'احكي'),
+  AppTab(icon: Icons.eco_outlined, label: 'احكي'),
   AppTab(icon: Icons.donut_small, label: 'تقييمي'),
   AppTab(icon: Icons.person_outline, label: 'ملفي'),
 ];
@@ -71,12 +71,12 @@ class AppScaffold extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            onPressed: () => onSelect(5),
+            onPressed: () => onSelect(6),
             icon: Icon(
               Icons.favorite_border,
               color: AppColors.gold,
             ),
-            tooltip: 'خطة الأمان',
+            tooltip: 'رسائلي المفضلة',
           ),
           ThemeToggleButton(compact: true),
           const SizedBox(width: 8),
@@ -84,7 +84,7 @@ class AppScaffold extends StatelessWidget {
       ),
       body: SafeArea(
         top: false,
-        child: child,
+        child: CinematicBackground(child: child),
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
@@ -100,7 +100,7 @@ class AppScaffold extends StatelessWidget {
           onTap: onSelect,
           type: BottomNavigationBarType.fixed,
           backgroundColor: AppColors.rail,
-          selectedItemColor: AppColors.gold,
+          selectedItemColor: Colors.white,
           unselectedItemColor: AppColors.muted,
           selectedFontSize: 12,
           unselectedFontSize: 11,
@@ -123,7 +123,7 @@ class AppScaffold extends StatelessWidget {
                         height: 24,
                         fit: BoxFit.contain,
                       )
-                    : Icon(appTabs[i].icon!, color: AppColors.gold),
+                    : Icon(appTabs[i].icon!, color: Colors.white),
                 label: appTabs[i].label,
               ),
           ],
@@ -137,7 +137,9 @@ class AppScaffold extends StatelessWidget {
         builder: (context, constraints) {
           const designWidth = 1180.0;
           final page = SizedBox(
-            width: constraints.maxWidth < designWidth ? designWidth : constraints.maxWidth,
+            width: constraints.maxWidth < designWidth
+                ? designWidth
+                : constraints.maxWidth,
             height: constraints.maxHeight,
             child: Scaffold(
               backgroundColor: AppColors.background,
@@ -159,14 +161,17 @@ class AppScaffold extends StatelessWidget {
             ),
           );
           if (constraints.maxWidth >= designWidth) return page;
-          return SingleChildScrollView(scrollDirection: Axis.horizontal, child: page);
+          return SingleChildScrollView(
+              scrollDirection: Axis.horizontal, child: page);
         },
       );
 
-  Widget _content() => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1150),
-          child: SizedBox.expand(child: child),
+  Widget _content() => CinematicBackground(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1150),
+            child: SizedBox.expand(child: child),
+          ),
         ),
       );
 
@@ -195,12 +200,12 @@ class AppScaffold extends StatelessWidget {
             Row(
               children: [
                 IconButton(
-                  onPressed: () => onSelect(5),
+                  onPressed: () => onSelect(6),
                   icon: Icon(
                     Icons.favorite_border,
                     color: AppColors.gold,
                   ),
-                  tooltip: 'خطة الأمان',
+                    tooltip: 'رسائلي المفضلة',
                 ),
                 ThemeToggleButton(),
                 IconButton(
@@ -360,20 +365,15 @@ class AppScaffold extends StatelessWidget {
                 else
                   Icon(
                     tab.icon!,
-                    color: active
-                        ? AppColors.forestDark
-                        : AppColors.muted,
+                    color: active ? Colors.white : AppColors.muted,
                     size: 21,
                   ),
                 const SizedBox(width: 12),
                 Text(
                   tab.label,
                   style: TextStyle(
-                    color: active
-                        ? AppColors.forestDark
-                        : AppColors.cream,
-                    fontWeight:
-                        active ? FontWeight.bold : FontWeight.normal,
+                    color: active ? Colors.white : AppColors.cream,
+                    fontWeight: active ? FontWeight.bold : FontWeight.normal,
                   ),
                 ),
               ],
@@ -418,9 +418,8 @@ class AppScaffold extends StatelessWidget {
       ? 'صاحب المساحة'
       : EunoiaStore.instance.name;
 
-  String _firstLetter() => EunoiaStore.instance.name.isEmpty
-      ? 'م'
-      : EunoiaStore.instance.name[0];
+  String _firstLetter() =>
+      EunoiaStore.instance.name.isEmpty ? 'م' : EunoiaStore.instance.name[0];
 }
 
 class PageHeading extends StatelessWidget {
@@ -486,6 +485,13 @@ class AppCard extends StatelessWidget {
           color: color ?? AppColors.surface,
           border: Border.all(color: AppColors.border),
           borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.gold.withValues(alpha: .08),
+              blurRadius: 20,
+              spreadRadius: 1,
+            ),
+          ],
         ),
         child: child,
       );
