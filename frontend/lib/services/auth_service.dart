@@ -15,7 +15,7 @@ class AuthService {
   AuthService({Uri? baseUrl})
       : baseUrl = baseUrl ?? Uri.parse(const String.fromEnvironment(
           'API_BASE_URL',
-          defaultValue: 'http://192.168.1.8:3000',
+          defaultValue: 'http://localhost:3000',
         ));
 
   /// For a physical device, use the computer's LAN IP. Android emulator uses    

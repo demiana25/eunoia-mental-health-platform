@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../data/eunoia_store.dart';
+import '../data/problem_logic.dart';
 import '../theme/app_theme.dart';
 import '../widgets/cinematic_background.dart';
+import 'chat_screen.dart';
 
 class ProblemFlowScreen extends StatefulWidget {
   const ProblemFlowScreen({super.key});
@@ -41,19 +43,11 @@ class _ProblemFlowScreenState extends State<ProblemFlowScreen> {
 
     final store = EunoiaStore.instance;
     final now = DateTime.now();
-    final due = now.add(const Duration(days: 7));
-    final id = now.microsecondsSinceEpoch.toString();
-    final title = _answers.first.text.trim();
-    final plan = <String, dynamic>{
-      'id': id,
-      'title': title,
-      'answers': _answers.map((answer) => answer.text.trim()).toList(),
-      'createdAt': now.toIso8601String(),
-      'dueAt': due.toIso8601String(),
-      'progress': 0,
-      'status': 'active',
-      'updates': <Map<String, dynamic>>[],
-    };
+    final plan = ProblemLogic.create(
+      title: _answers.first.text.trim(),
+      answers: _answers.map((answer) => answer.text.trim()).toList(),
+    );
+    final id = plan['id'];
     store.problemPlans.add(plan);
     store.entries.add({
       'id': id,
@@ -61,16 +55,41 @@ class _ProblemFlowScreenState extends State<ProblemFlowScreen> {
       'problemId': id,
       'date': now.toIso8601String(),
       'text':
-          'المشكلة: $title\nأكتر جزء شاغلني: ${_answers[1].text.trim()}\nاللي أتمنى يتغير: ${_answers[2].text.trim()}',
+          'المشكلة: ${plan['title']}\nأكتر جزء شاغلني: ${_answers[1].text.trim()}\nاللي أتمنى يتغير: ${_answers[2].text.trim()}',
       'feelings': <String>[],
     });
     await store.save();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-          content: Text('اتحفظت في يومياتك، وموعد مراجعتها بعد أسبوع.')),
+    final startChat = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('اتسجلت في يومياتك'),
+        content: const Text(
+            'تحب نفكر سوا في خطوات صغيرة تبدأ بيها؟ هتلاقي الخطة والمتابعة اليومية في يومياتك.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('بعدين')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('يلا نفكر')),
+        ],
+      ),
     );
-    Navigator.pop(context);
+    if (!mounted) return;
+    if (startChat == true) {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: const Text('نفكر في خطوات')),
+            body: ChatScreen(problem: plan),
+          ),
+        ),
+      );
+    } else {
+      Navigator.pop(context);
+    }
   }
 
   @override

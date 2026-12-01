@@ -10,11 +10,13 @@ class EunoiaBear extends StatefulWidget {
       this.breathing = false,
       this.count = '4',
       this.phase = 0,
-      this.phaseSeconds = 4});
+      this.phaseSeconds = 4,
+      this.showBadge = true});
   final bool breathing;
   final String count;
   final int phase;
   final int phaseSeconds;
+  final bool showBadge;
 
   @override
   State<EunoiaBear> createState() => _EunoiaBearState();
@@ -87,6 +89,7 @@ class _EunoiaBearState extends State<EunoiaBear>
                   ),
                 ),
               ),
+              if (widget.showBadge)
               Positioned(
                 right: 8,
                 top: 18 + math.sin(_breath.value * math.pi * 2) * 4,

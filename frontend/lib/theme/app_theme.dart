@@ -1,35 +1,72 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// نفس أسماء الألوان القديمة (gold = اللون الأساسي، coral = لون التمييز)
+/// علشان باقي الشاشات تشتغل من غير أي تعديل.
 class AppColors {
   AppColors._();
 
   static bool darkMode = false;
 
+  // ---------- الخلفيات ----------
   static Color get background =>
-      darkMode ? const Color(0xFF211C30) : const Color(0xFFF2EEF9);
+      darkMode ? const Color(0xFF1C1A2A) : const Color(0xFFF7F2F8);
   static Color get rail =>
-      darkMode ? const Color(0xFF282239) : const Color(0xFFE8E0F2);
+      darkMode ? const Color(0xFF242134) : const Color(0xFFEFE7F3);
   static Color get surface =>
-      darkMode ? const Color(0xFF302943) : const Color(0xFFFBF9FF);
+      darkMode ? const Color(0xFF2B2840) : const Color(0xFFFFFBFD);
   static Color get surface2 =>
-      darkMode ? const Color(0xFF403653) : const Color(0xFFE8E0F2);
+      darkMode ? const Color(0xFF39344F) : const Color(0xFFEFE6F5);
   static Color get sand =>
-      darkMode ? const Color(0xFF514565) : const Color(0xFFE7E1F1);
+      darkMode ? const Color(0xFF453F5E) : const Color(0xFFF0E6EC);
   static Color get border =>
-      darkMode ? const Color(0xFF504565) : const Color(0xFFE3DCEF);
+      darkMode ? const Color(0xFF433D5C) : const Color(0xFFE6DCEB);
+
+  // ---------- الأساسي والنصوص ----------
+  /// اللون الأساسي (بنفسجي هادي). تباينه مع الخلفية 5:1 تقريبًا.
   static Color get gold =>
-      darkMode ? const Color(0xFFC0ADDF) : const Color(0xFF75658F);
+      darkMode ? const Color(0xFFCDBCEA) : const Color(0xFF6F5F96);
   static Color get goldDark =>
-      darkMode ? const Color(0xFFA994C7) : const Color(0xFF65547F);
+      darkMode ? const Color(0xFFB5A1D8) : const Color(0xFF5C4D80);
+
+  /// لون النص على الأزرار الأساسية (غامق في الداكن، أبيض في الفاتح).
+  static Color get onGold =>
+      darkMode ? const Color(0xFF241F36) : Colors.white;
+
+  /// لون النص الرئيسي.
   static Color get cream =>
-      darkMode ? const Color(0xFFF5F0FF) : const Color(0xFF352F46);
+      darkMode ? const Color(0xFFF4F0FB) : const Color(0xFF2E2840);
+
+  /// النص الفرعي. اتغمّق شوية علشان يتقري بسهولة (تباين 5.5:1).
   static Color get muted =>
-      darkMode ? const Color(0xFFBEB2D1) : const Color(0xFF837B98);
+      darkMode ? const Color(0xFFC4BAD8) : const Color(0xFF655E7A);
+
+  /// لون التمييز الدافي (للعناوين الصغيرة وكلمات الإبراز).
   static Color get coral =>
-      darkMode ? const Color(0xFFB9A7D6) : const Color(0xFF8D7AAA);
-  static const forest = Color(0xFF75658F);
-  static const forestDark = Color(0xFF514565);
+      darkMode ? const Color(0xFFE0B3A3) : const Color(0xFF9A5B4A);
+
+  static const forest = Color(0xFF6F5F96);
+  static const forestDark = Color(0xFF4A3F66);
+
+  // ---------- ألوان المزاج ----------
+  /// ألوان باستيل هادية. مفيش أحمر صارخ، لأن اللون لوحده مش بيشرح الإحساس
+  /// (الوجه والاسم بيشرحوه).
+  static Color moodColor(String? label) {
+    switch (label) {
+      case 'مبسوط':
+        return darkMode ? const Color(0xFFE8C77A) : const Color(0xFFF3C969);
+      case 'رايق':
+        return darkMode ? const Color(0xFF8FCDB8) : const Color(0xFF8FD0B9);
+      case 'متوازن':
+        return darkMode ? const Color(0xFF9DB8E0) : const Color(0xFF9FBDE6);
+      case 'قلقان':
+        return darkMode ? const Color(0xFFE5AE93) : const Color(0xFFF0B79C);
+      case 'مضغوط':
+        return darkMode ? const Color(0xFFD99CB0) : const Color(0xFFE3A3B5);
+      default:
+        return gold;
+    }
+  }
 }
 
 class AppTheme {
@@ -43,7 +80,7 @@ class AppTheme {
         seedColor: AppColors.forest,
         brightness: brightness,
         primary: AppColors.gold,
-        onPrimary: Colors.white,
+        onPrimary: AppColors.onGold,
         surface: AppColors.surface,
         onSurface: AppColors.cream,
         outline: AppColors.border,
@@ -67,10 +104,12 @@ class AppTheme {
           borderSide: BorderSide(color: AppColors.border),
         ),
       ),
-      textTheme: GoogleFonts.amiriTextTheme(
+      // Tajawal أوضح من Amiri في النصوص الصغيرة على الشاشة.
+      // لو عايزة ترجعي لـ Amiri: GoogleFonts.amiriTextTheme + GoogleFonts.amiri()
+      textTheme: GoogleFonts.tajawalTextTheme(
               ThemeData(brightness: brightness).textTheme)
           .apply(bodyColor: AppColors.cream, displayColor: AppColors.cream),
-      fontFamily: GoogleFonts.amiri().fontFamily,
+      fontFamily: GoogleFonts.tajawal().fontFamily,
     );
   }
 }

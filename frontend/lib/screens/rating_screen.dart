@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/eunoia_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_scaffold.dart';
+import '../widgets/mood_garden.dart';
 
 class RatingScreen extends StatefulWidget {
   const RatingScreen({super.key});
@@ -59,6 +60,10 @@ class _RatingScreenState extends State<RatingScreen> {
                     color: AppColors.coral, fontWeight: FontWeight.w600),
               ),
             ),
+            const SizedBox(height: 14),
+            MoodGarden(),
+            const SizedBox(height: 14),
+            RecentActivityCard(),
             const SizedBox(height: 14),
             if (wide)
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

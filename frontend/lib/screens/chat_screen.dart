@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +9,9 @@ import 'package:record/record.dart';
 import '../data/eunoia_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_scaffold.dart';
+import '../data/problem_logic.dart';
+import '../services/chat_service.dart';
+import '../widgets/checkin_sheet.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, this.problem});
@@ -26,6 +31,8 @@ class _ChatScreenState extends State<ChatScreen> {
   String? recordingPath;
   bool recording = false;
   bool sending = false;
+  final service = ChatService();
+  bool aiOnline = false;
 
   @override
   void initState() {
@@ -37,26 +44,29 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _prepareSessions() async {
     final problem = widget.problem;
     if (problem != null) {
-      final id = DateTime.now().microsecondsSinceEpoch.toString();
-      final title = problem['title']?.toString() ?? 'متابعة مشكلة';
-      final answers = (problem['answers'] as List? ?? const [])
-          .map((answer) => answer.toString())
-          .toList();
-      final updates = (problem['updates'] as List? ?? const []).cast<Map>();
-      final latest = updates.isEmpty ? null : updates.last['text']?.toString();
-      store.chatSessions.add({
-        'id': id,
-        'title': 'متابعة · ${title.characters.take(22)}',
-        'createdAt': DateTime.now().toIso8601String(),
-      });
-      store.chat.add({
-        'from': 'bot',
-        'sessionId': id,
-        'text':
-            'خلّينا نتابع المشكلة: $title${answers.length > 1 ? '\nأكتر جزء شاغلك: ${answers[1]}' : ''}${answers.length > 2 ? '\nاللي تتمني يتغير: ${answers[2]}' : ''}${latest == null ? '' : '\nآخر تحديث منك: $latest'}\n\nإيه اللي حصل من آخر مرة؟',
-      });
-      await store.save();
-      if (mounted) setState(() => activeSession = id);
+      ProblemLogic.ensure(problem);
+      var sid = problem['chatSessionId']?.toString() ?? '';
+      final exists =
+          sid.isNotEmpty && store.chatSessions.any((s) => s['id'] == sid);
+      if (!exists) {
+        // أول مرة: جلسة مربوطة بالمشكلة، ويونويا يبدأ يقترح خطوات
+        sid = DateTime.now().microsecondsSinceEpoch.toString();
+        final title = problem['title']?.toString() ?? 'متابعة مشكلة';
+        store.chatSessions.add({
+          'id': sid,
+          'title': 'مشكلة · ${title.characters.take(22)}',
+          'createdAt': DateTime.now().toIso8601String(),
+          'problemId': problem['id']?.toString() ?? '',
+        });
+        problem['chatSessionId'] = sid;
+        await store.save();
+        if (mounted) setState(() => activeSession = sid);
+        await _startProblemConversation(problem);
+      } else {
+        // رجوع لنفس الجلسة، ولو فيه متابعة مستحقة بنسأل عنها
+        if (mounted) setState(() => activeSession = sid);
+        await _maybeAskCheckin(problem);
+      }
       return;
     }
     if (store.chatSessions.isEmpty) {
@@ -116,6 +126,203 @@ class _ChatScreenState extends State<ChatScreen> {
     await store.save();
   }
 
+  // ---------------- رحلة المشكلة ----------------
+
+  /// المشكلة المربوطة بالجلسة الحالية (أو null لو جلسة عادية).
+  Map<String, dynamic>? get _problem {
+    for (final s in store.chatSessions) {
+      if (s['id'] != activeSession) continue;
+      final pid = s['problemId'];
+      if (pid == null || pid.isEmpty) return null;
+      return ProblemLogic.findById(store, pid);
+    }
+    return null;
+  }
+
+  Future<void> _startProblemConversation(Map<String, dynamic> problem) async {
+    final title = problem['title']?.toString() ?? 'المشكلة';
+    final answers = (problem['answers'] as List? ?? const [])
+        .map((a) => a.toString())
+        .toList();
+    store.chat.add({
+      'from': 'bot',
+      'sessionId': activeSession,
+      'text':
+          'خلّينا نفكّر سوا في «$title».${answers.length > 1 ? '\nأكتر جزء شاغلك: ${answers[1]}' : ''}${answers.length > 2 ? '\nاللي بتتمنى يتغير: ${answers[2]}' : ''}\n\nهقترح عليك خطوات صغيرة، وإنت تختار اللي يناسبك.',
+    });
+    await store.save();
+    if (mounted) setState(() {});
+    await _botReply(mode: 'problem_brainstorm');
+  }
+
+  Future<void> _maybeAskCheckin(Map<String, dynamic> problem) async {
+    if (!ProblemLogic.isCheckinDue(problem)) return;
+    final q = ProblemLogic.checkinQuestion(problem);
+    final msgs = _messages;
+    if (msgs.isNotEmpty && msgs.last['text'] == q) return;
+    store.chat.add({'from': 'bot', 'text': q, 'sessionId': activeSession});
+    await store.save();
+    _scrollToEnd();
+  }
+
+  /// بيطلب رد من الـ AI (لو متاح) وإلا بيستخدم الردود المحلية.
+  Future<void> _botReply({required String mode, String userText = ''}) async {
+    if (mounted) setState(() => sending = true);
+    final problem = _problem;
+    final all = <Map<String, String>>[
+      for (final m in _messages)
+        if ((m['text'] ?? '').isNotEmpty)
+          {
+            'role': m['from'] == 'user' ? 'user' : 'assistant',
+            'content': m['text']!,
+          },
+    ];
+    final history = all.length > 12 ? all.sublist(all.length - 12) : all;
+    var reply =
+        await service.reply(history: history, problem: problem, mode: mode);
+    aiOnline = reply != null;
+    reply ??= LocalCoach.reply(mode: mode, text: userText, problem: problem);
+    store.chat.add({
+      'from': 'bot',
+      'text': reply.text,
+      'sessionId': activeSession,
+      if (reply.steps.isNotEmpty) 'steps': jsonEncode(reply.steps),
+    });
+    await store.save();
+    if (mounted) setState(() => sending = false);
+    _scrollToEnd();
+  }
+
+  Future<void> _openCheckin(Map<String, dynamic> p) async {
+    final r = await showCheckinSheet(context, p);
+    if (!mounted || r == null) return;
+    if (r == 'resolved') {
+      _notice('مبروك! المشكلة اتحلت.');
+      return;
+    }
+    final label = ProblemLogic.answerLabels[r];
+    store.chat.add({
+      'from': 'user',
+      'text': r == 'more' ? 'عايز نفكر في خطوة تانية.' : 'متابعة النهارده: ${label ?? r}',
+      'sessionId': activeSession,
+    });
+    await store.save();
+    await _botReply(mode: r == 'more' ? 'problem_brainstorm' : 'problem_checkin');
+  }
+
+  Widget _problemStrip(Map<String, dynamic> p) {
+    final steps = ProblemLogic.steps(p);
+    final done = steps.where((s) => s['status'] == 'done').length;
+    final progress = ProblemLogic.progressOf(p);
+    final step = ProblemLogic.currentStep(p);
+    final due = ProblemLogic.isCheckinDue(p);
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          color: AppColors.surface2.withValues(alpha: .5),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: due ? AppColors.coral : AppColors.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.extension_rounded, size: 18, color: AppColors.gold),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Text((p['title'] ?? '').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: AppColors.cream, fontWeight: FontWeight.bold))),
+          Text('$progress%',
+              style: TextStyle(
+                  color: AppColors.gold, fontWeight: FontWeight.bold)),
+        ]),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(
+            value: progress / 100,
+            minHeight: 6,
+            color: AppColors.gold,
+            backgroundColor: AppColors.border,
+            borderRadius: BorderRadius.circular(8)),
+        const SizedBox(height: 8),
+        Text(
+            step == null
+                ? (steps.isEmpty
+                    ? 'لسه من غير خطوات. اطلب من يونويا تقترح.'
+                    : 'كل الخطوات خلصت.')
+                : 'الخطوة الحالية: ${step['text']}  ($done/${steps.length})',
+            style: TextStyle(color: AppColors.muted, fontSize: 13)),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, children: [
+          if (steps.isNotEmpty)
+            OutlinedButton.icon(
+                onPressed: () => _openCheckin(p),
+                icon: const Icon(Icons.event_available_rounded, size: 18),
+                label: Text(due ? 'متابعة النهارده' : 'سجّل متابعة')),
+          TextButton.icon(
+              onPressed:
+                  sending ? null : () => _botReply(mode: 'problem_brainstorm'),
+              icon: const Icon(Icons.lightbulb_outline, size: 18),
+              label: const Text('اقترح خطوات')),
+        ]),
+      ]),
+    );
+  }
+
+  List<Widget> _stepsBlock(Map<String, String> message) {
+    final raw = message['steps'];
+    if (raw == null || raw.isEmpty) return const [];
+    List<String> steps;
+    try {
+      steps = (jsonDecode(raw) as List).map((e) => e.toString()).toList();
+    } catch (_) {
+      return const [];
+    }
+    if (steps.isEmpty) return const [];
+    final problem = _problem;
+    return [
+      const SizedBox(height: 10),
+      ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('خطوات صغيرة مقترحة',
+              style: TextStyle(
+                  color: AppColors.gold,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13)),
+          for (final s in steps) _stepSuggestion(problem, s),
+        ]),
+      ),
+    ];
+  }
+
+  Widget _stepSuggestion(Map<String, dynamic>? problem, String text) {
+    final added = problem != null &&
+        ProblemLogic.steps(problem).any((s) => s['text'] == text);
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(
+          color: AppColors.surface, borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [
+        Expanded(
+            child: Text(text,
+                style: TextStyle(color: AppColors.cream, height: 1.5))),
+        TextButton.icon(
+          onPressed: problem == null || added
+              ? null
+              : () async {
+                  ProblemLogic.addSteps(problem, [text]);
+                  await store.save();
+                },
+          icon: Icon(added ? Icons.check : Icons.add, size: 18),
+          label: Text(added ? 'اتضافت' : 'ضيف لخطتي'),
+        ),
+      ]),
+    );
+  }
+
   Future<void> send() async {
     final text = input.text.trim();
     if (text.isEmpty || sending) return;
@@ -131,21 +338,27 @@ class _ChatScreenState extends State<ChatScreen> {
 
     final normalized =
         text.replaceAll(RegExp('[إأآ]'), 'ا').replaceAll('ى', 'ي');
-    String reply;
-    if ([
+    // فحص الأمان بيتم على الجهاز قبل ما أي حاجة تتبعت لأي خدمة
+    final crisis = [
       'انتحر',
       'أقتل نفسي',
       'اذي نفسي',
       'أؤذي نفسي',
       'مش عايز أعيش',
-      'مش عايز أعيش',
       'kill myself',
       'suicide',
       'end my life',
       'hurt myself'
-    ].any(normalized.toLowerCase().contains)) {
-      reply =
-          'أنا آسف إنك بتمر بالوجع ده. سلامتك أهم حاجة دلوقتي. لو في خطر مباشر، روح لشخص قريب أو لمكان آمن واتصل بالطوارئ المحلية فورًا. يونويا مش خدمة طوارئ.';
+    ].any(normalized.toLowerCase().contains);
+    if (crisis) {
+      store.chat.add({
+        'from': 'bot',
+        'text':
+            'أنا آسف إنك بتمر بالوجع ده. سلامتك أهم حاجة دلوقتي. لو في خطر مباشر، روح لشخص قريب أو لمكان آمن واتصل بالطوارئ المحلية فورًا. يونويا مش خدمة طوارئ.',
+        'sessionId': activeSession,
+      });
+      await store.save();
+      if (mounted) setState(() => sending = false);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         showDialog<void>(
@@ -161,27 +374,11 @@ class _ChatScreenState extends State<ChatScreen> {
                   ],
                 ));
       });
-    } else if (RegExp(r'نوم|مرهق|تعب|إرهاق|sleep|tired|exhausted',
-            caseSensitive: false)
-        .hasMatch(text)) {
-      reply =
-          'واضح إن الراحة شاغلة بالك. إيه تغيير صغير ممكن يسهّل عليك الليلة؟';
-    } else if (RegExp(r'شغل|دراسة|امتحان|جامعة|work|study|exam|university',
-            caseSensitive: false)
-        .hasMatch(text)) {
-      reply =
-          'ضغط الشغل أو الدراسة ممكن يبقى تقيل. إيه أول خطوة صغيرة تقدر تعملها من غير ما تحل كل حاجة مرة واحدة؟';
-    } else if (RegExp(r'قلق|خايف|توتر|anxiety|worried|stress|afraid',
-            caseSensitive: false)
-        .hasMatch(text)) {
-      reply = 'القلق مرهق فعلًا. تحب نجرب نفس هادي سوا، ولا تفضل تكمل حكي؟';
-    } else {
-      reply = 'شكرًا إنك حكيت لي. تحب تقول لي أكتر عن الجزء اللي مأثر عليك؟';
+      _scrollToEnd();
+      return;
     }
-    store.chat.add({'from': 'bot', 'text': reply, 'sessionId': activeSession});
-    await store.save();
-    if (mounted) setState(() => sending = false);
-    _scrollToEnd();
+    await _botReply(
+        mode: _problem != null ? 'problem_chat' : 'chat', userText: text);
   }
 
   Future<void> toggleRecording() async {
@@ -305,8 +502,12 @@ class _ChatScreenState extends State<ChatScreen> {
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14)),
               selectedTileColor: AppColors.surface2,
-              leading: Icon(Icons.chat_bubble_outline,
-                  size: 18, color: AppColors.gold),
+              leading: Icon(
+                  (session['problemId'] ?? '').isNotEmpty
+                      ? Icons.extension_rounded
+                      : Icons.chat_bubble_outline,
+                  size: 18,
+                  color: AppColors.gold),
               title: Text(session['title'] ?? 'جلسة',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -370,6 +571,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   child: Text('يونويا · مساحة خاصة · مش بديل عن مختص',
                       textAlign: TextAlign.right,
                       style: TextStyle(color: AppColors.gold))),
+              if (_problem != null) _problemStrip(_problem!),
               Expanded(
                   child: ListView(
                 controller: scroll,
@@ -430,7 +632,9 @@ class _ChatScreenState extends State<ChatScreen> {
               Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                      'ردود تجريبية جاهزة؛ الخدمة ليست متصلة بنموذج ذكاء اصطناعي.',
+                      aiOnline
+                      ? 'يونويا بيرد بالذكاء الاصطناعي، ورسايلك بتتبعت للخدمة علشان يرد. مش بديل عن مختص.'
+                      : 'ردود تجريبية جاهزة؛ الخدمة غير متصلة بنموذج ذكاء اصطناعي.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: AppColors.muted, fontSize: 10))),
             ]),
@@ -450,7 +654,11 @@ class _ChatScreenState extends State<ChatScreen> {
         decoration: BoxDecoration(
             color: fromUser ? AppColors.surface2 : AppColors.rail,
             borderRadius: BorderRadius.circular(17)),
-        child: audio == null
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+          audio == null
             ? Directionality(
                 textDirection:
                     RegExp(r'[\u0600-\u06FF]').hasMatch(message['text'] ?? '')
@@ -467,6 +675,8 @@ class _ChatScreenState extends State<ChatScreen> {
                         color: AppColors.gold)),
                 Text('تسجيل صوتي', style: TextStyle(color: AppColors.cream)),
               ]),
+          ..._stepsBlock(message),
+        ]),
       ),
     );
   }

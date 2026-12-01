@@ -33,12 +33,14 @@ class AppScaffold extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelect,
     required this.child,
+    this.fullWidth = false,
   });
 
   final String title;
   final int selectedIndex;
   final ValueChanged<int> onSelect;
   final Widget child;
+  final bool fullWidth;
 
   bool _isMobileDevice(BuildContext context) {
     if (kIsWeb) {
@@ -167,12 +169,14 @@ class AppScaffold extends StatelessWidget {
       );
 
   Widget _content() => CinematicBackground(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1150),
-            child: SizedBox.expand(child: child),
-          ),
-        ),
+        child: fullWidth
+            ? SizedBox.expand(child: child)
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1150),
+                  child: SizedBox.expand(child: child),
+                ),
+              ),
       );
 
   Widget _desktopTopbar(BuildContext context) => Container(

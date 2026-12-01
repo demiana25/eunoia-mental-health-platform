@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
 import '../data/eunoia_store.dart';
+import '../data/problem_logic.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_scaffold.dart';
+import '../widgets/checkin_sheet.dart';
+import '../widgets/problem_card.dart';
 import 'chat_screen.dart';
+import 'problem_flow_screen.dart';
 
 class JournalScreen extends StatefulWidget {
   const JournalScreen({super.key, this.onTab});
@@ -16,8 +20,6 @@ class JournalScreen extends StatefulWidget {
 class _JournalScreenState extends State<JournalScreen> {
   final store = EunoiaStore.instance;
   final gratitudeController = TextEditingController();
-  final progressControllers = <String, TextEditingController>{};
-  final expanded = <String>{};
 
   @override
   void initState() {
@@ -43,59 +45,29 @@ class _JournalScreenState extends State<JournalScreen> {
     await store.save();
   }
 
-  Future<void> _saveProgress(Map<String, dynamic> problem) async {
-    final id = problem['id']?.toString() ?? '';
-    final text = (progressControllers[id]?.text ?? '').trim();
-    if (text.isEmpty) {
-      _notice('اكتب إيه اللي حصل من آخر مرة.');
-      return;
-    }
-    final now = DateTime.now();
-    final updates = (problem['updates'] as List? ?? <dynamic>[])
-        .cast<Map<String, dynamic>>();
-    updates.add({'date': now.toIso8601String(), 'text': text});
-    problem['updates'] = updates;
-    problem['progress'] =
-        (((problem['progress'] as num?)?.toInt() ?? 0) + 20).clamp(0, 95);
-    store.entries.add({
-      'id': now.microsecondsSinceEpoch.toString(),
-      'kind': 'update',
-      'problemId': id,
-      'date': now.toIso8601String(),
-      'text': 'متابعة المشكلة: $text',
-      'feelings': <String>[],
-    });
-    progressControllers[id]?.clear();
-    await store.save();
-    if (mounted) _notice('اتسجلت خطوة جديدة في تقدمك.');
-  }
-
-  Future<void> _markResolved(Map<String, dynamic> problem) async {
-    final now = DateTime.now();
-    problem['status'] = 'resolved';
-    problem['progress'] = 100;
-    final updates = (problem['updates'] as List? ?? <dynamic>[])
-        .cast<Map<String, dynamic>>();
-    updates.add({'date': now.toIso8601String(), 'text': 'المشكلة اتحلت.'});
-    problem['updates'] = updates;
-    await store.save();
-  }
-
-  Future<void> _followWithEunoia(Map<String, dynamic> problem) async {
-    final id = problem['id']?.toString() ?? '';
-    if ((progressControllers[id]?.text ?? '').trim().isNotEmpty) {
-      await _saveProgress(problem);
-    }
-    if (!mounted) return;
+  // بيفتح نفس جلسة المشكلة (مش جلسة جديدة كل مرة)
+  void _openChat(Map<String, dynamic> problem) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
-          appBar: AppBar(title: const Text('متابعة مع يونويا')),
+          appBar: AppBar(title: const Text('مع يونويا')),
           body: ChatScreen(problem: problem),
         ),
       ),
     );
+  }
+
+  Future<void> _checkin(Map<String, dynamic> problem) async {
+    final r = await showCheckinSheet(context, problem);
+    if (!mounted || r == null) return;
+    if (r == 'stuck' || r == 'more') {
+      _openChat(problem);
+    } else if (r == 'resolved') {
+      _notice('مبروك! المشكلة اتحلت.');
+    } else {
+      _notice('اتسجلت متابعتك. نكمل بكرة.');
+    }
   }
 
   void _notice(String message) => ScaffoldMessenger.of(context).showSnackBar(
@@ -106,181 +78,71 @@ class _JournalScreenState extends State<JournalScreen> {
   void dispose() {
     store.removeListener(_refresh);
     gratitudeController.dispose();
-    for (final controller in progressControllers.values) {
-      controller.dispose();
-    }
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 42),
-        children: [
-          PageHeading(
-            eyebrow: 'كلماتك ومساحتك',
-            title: 'يومياتي',
-            subtitle: 'مشاكلك وخطواتك الصغيرة ومساحة للحاجات اللي فرّحتك.',
-          ),
-          const SizedBox(height: 18),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('المشاكل اللي سجلتيها',
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                        color: AppColors.gold,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                if (store.problemPlans.isEmpty)
-                  Text('لما تفكي مشكلة، هتظهر هنا مع إجاباتك وموعد المراجعة.',
-                      textAlign: TextAlign.right,
-                      style: TextStyle(color: AppColors.muted))
-                else
-                  ...store.problemPlans.reversed.map(_problemCard),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          _gratitudeCard(),
-        ],
-      );
+  Widget build(BuildContext context) {
+    final all = store.problemPlans.reversed.toList();
+    final active = all.where((p) => !ProblemLogic.isResolved(p)).toList();
+    final resolved = all.where(ProblemLogic.isResolved).toList();
 
-  Widget _problemCard(Map<String, dynamic> problem) {
-    final id = problem['id']?.toString() ?? '';
-    final controller =
-        progressControllers.putIfAbsent(id, TextEditingController.new);
-    final isExpanded = expanded.contains(id);
-    final resolved = problem['status'] == 'resolved';
-    final progress =
-        resolved ? 100 : ((problem['progress'] as num?)?.toInt() ?? 0);
-    final due = DateTime.tryParse(problem['dueAt']?.toString() ?? '');
-    final answers = (problem['answers'] as List? ?? const [])
-        .map((e) => e.toString())
-        .toList();
-    final updates = problem['updates'] as List? ?? const [];
-    final lastUpdate = updates.isEmpty ? null : updates.last as Map;
+    Widget card(Map<String, dynamic> p) => ProblemJourneyCard(
+          key: ValueKey(p['id']),
+          problem: p,
+          onChat: () => _openChat(p),
+          onCheckin: () => _checkin(p),
+        );
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: AppColors.rail,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('المشكلة: ${problem['title'] ?? ''}',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-                color: AppColors.cream,
-                fontWeight: FontWeight.bold,
-                fontSize: 16)),
-        if (answers.length > 1 || answers.length > 2) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-                color: AppColors.surface.withValues(alpha: .6),
-                borderRadius: BorderRadius.circular(14)),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (answers.length > 1)
-                    Text('أكتر جزء شاغلني: ${answers[1]}',
-                        textAlign: TextAlign.right,
-                        style: TextStyle(color: AppColors.muted, height: 1.6)),
-                  if (answers.length > 2)
-                    Text('اللي أتمنى يتغير: ${answers[2]}',
-                        textAlign: TextAlign.right,
-                        style: TextStyle(color: AppColors.muted, height: 1.6)),
-                ]),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Text('موعد المراجعة: ${due == null ? 'بعد أسبوع' : _date(due)}',
-            textAlign: TextAlign.right,
-            style: TextStyle(color: AppColors.coral, fontSize: 11)),
-        if (isExpanded) ...[
-          const SizedBox(height: 12),
-          Row(children: [
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 42),
+      children: [
+        PageHeading(
+          eyebrow: 'كلماتك ومساحتك',
+          title: 'يومياتي',
+          subtitle: 'مشاكلك وخطواتك الصغيرة ومساحة للحاجات اللي فرّحتك.',
+        ),
+        const SizedBox(height: 18),
+        Row(
+          children: [
             Expanded(
-                child: Text('نسبة التقدم',
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                        color: AppColors.cream, fontWeight: FontWeight.bold))),
-            Text('$progress%',
+              child: Text('مشاكلك وخطواتك',
+                  style: TextStyle(
+                      color: AppColors.gold,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold)),
+            ),
+            FilledButton.tonalIcon(
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const ProblemFlowScreen())),
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('مشكلة جديدة'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (all.isEmpty)
+          AppCard(
+            child: Text(
+                'لما تسجّل مشكلة، هتتحول لخطة بخطوات صغيرة، ويونويا هيتابع معاك كل يوم من غير ضغط.',
+                style: TextStyle(color: AppColors.muted, height: 1.7)),
+          )
+        else ...[
+          for (final p in active) card(p),
+          if (resolved.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text('اللي اتحلت',
                 style: TextStyle(
-                    color: resolved ? const Color(0xFF8BBF96) : AppColors.gold,
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold)),
-          ]),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(
-              value: progress / 100,
-              minHeight: 7,
-              color: resolved ? const Color(0xFF8BBF96) : AppColors.gold,
-              backgroundColor: AppColors.border,
-              borderRadius: BorderRadius.circular(8)),
-          const SizedBox(height: 10),
-          Text(
-              lastUpdate == null
-                  ? 'إيه اللي حصل من آخر مرة؟'
-                  : 'آخر مرة: ${lastUpdate['text']}',
-              textAlign: TextAlign.right,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: AppColors.muted, fontSize: 12)),
-          const SizedBox(height: 8),
-          TextField(
-            controller: controller,
-            minLines: 2,
-            maxLines: 4,
-            textAlign: TextAlign.right,
-            textDirection: TextDirection.rtl,
-            decoration: const InputDecoration(
-                hintText: 'اكتب إيه اللي حصل من آخر مرة...'),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => _followWithEunoia(problem),
-                  icon: const Icon(Icons.chat_bubble_outline),
-                  label: const Text('تابعيها مع يونويا'),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: () => _saveProgress(problem),
-                  icon: const Icon(Icons.save_outlined),
-                  label: const Text('احفظي التقدم'),
-                ),
-              ]),
+                    color: AppColors.muted,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15)),
+            const SizedBox(height: 8),
+            for (final p in resolved) card(p),
+          ],
         ],
-        const SizedBox(height: 4),
-        Row(children: [
-          if (!resolved)
-            TextButton.icon(
-              onPressed: () => _markResolved(problem),
-              icon: const Icon(Icons.check_circle_outline, size: 17),
-              label: const Text('المشكلة اتحلت'),
-            )
-          else
-            Text('المشكلة اتحلت ✓', style: TextStyle(color: AppColors.gold)),
-          const Spacer(),
-          TextButton.icon(
-            onPressed: () => setState(
-                () => isExpanded ? expanded.remove(id) : expanded.add(id)),
-            icon: Icon(
-                isExpanded ? Icons.expand_less : Icons.trending_up_rounded,
-                size: 18),
-            label: Text(isExpanded ? 'إخفاء سجل التقدم' : 'سجل تقدمك'),
-          ),
-        ]),
-      ]),
+        const SizedBox(height: 10),
+        _gratitudeCard(),
+      ],
     );
   }
 
@@ -288,12 +150,11 @@ class _JournalScreenState extends State<JournalScreen> {
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('مساحة الامتنان',
-              textAlign: TextAlign.right,
+              textAlign: TextAlign.start,
               style: TextStyle(
                   color: AppColors.coral, fontWeight: FontWeight.bold)),
           const SizedBox(height: 5),
           Text('إيه حاجة صغيرة فرّحتك النهارده؟',
-              textAlign: TextAlign.right,
               style: TextStyle(
                   color: AppColors.gold,
                   fontSize: 20,
@@ -301,17 +162,16 @@ class _JournalScreenState extends State<JournalScreen> {
           const SizedBox(height: 10),
           TextField(
             controller: gratitudeController,
-            textAlign: TextAlign.right,
             textDirection: TextDirection.rtl,
             decoration:
                 const InputDecoration(hintText: 'حتى لو تفصيلة بسيطة...'),
           ),
           Align(
-              alignment: Alignment.centerRight,
+              alignment: AlignmentDirectional.centerStart,
               child: FilledButton.tonalIcon(
                   onPressed: _saveGratitude,
                   icon: const Icon(Icons.favorite_border),
-                  label: const Text('احفظي اللحظة'))),
+                  label: const Text('احفظ اللحظة'))),
           for (final entry in store.entries
               .where((e) => e['kind'] == 'gratitude')
               .toList()
@@ -320,10 +180,7 @@ class _JournalScreenState extends State<JournalScreen> {
             Padding(
                 padding: const EdgeInsets.only(top: 7),
                 child: Text('♡  ${entry['text']}',
-                    textAlign: TextAlign.right,
                     style: TextStyle(color: AppColors.muted))),
         ]),
       );
-
-  String _date(DateTime date) => '${date.day}/${date.month}/${date.year}';
 }
