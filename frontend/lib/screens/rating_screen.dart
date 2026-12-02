@@ -45,29 +45,6 @@ class _RatingScreenState extends State<RatingScreen> {
                 title: 'تقييمي',
                 subtitle: 'نظرة على يومياتك وتقدمك في المشاكل اللي بتتابعها.',
               ),
-<<<<<<< Updated upstream
-              child: Text(
-                'ده ملخص لنشاطك واختياراتك. مش تشخيص أو قياس طبي لحالتك.',
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                    color: AppColors.coral, fontWeight: FontWeight.w600),
-              ),
-            ),
-            const SizedBox(height: 14),
-            MoodGarden(),
-            const SizedBox(height: 14),
-            RecentActivityCard(),
-            const SizedBox(height: 14),
-            if (wide)
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(flex: 5, child: stats),
-                const SizedBox(width: 16),
-                Expanded(flex: 8, child: charts),
-              ])
-            else ...[
-              stats,
-=======
->>>>>>> Stashed changes
               const SizedBox(height: 14),
               Container(
                 padding:

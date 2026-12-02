@@ -19,17 +19,12 @@ class ChatReply {
 class ChatService {
   ChatService({Uri? baseUrl})
       : baseUrl = baseUrl ??
-<<<<<<< Updated upstream
-            Uri.parse(const String.fromEnvironment('API_BASE_URL',
-                defaultValue: 'http://localhost:3000'));
-=======
             Uri.parse(
               const String.fromEnvironment(
                 'API_BASE_URL',
                 defaultValue: 'http://localhost:3000',
               ),
             );
->>>>>>> Stashed changes
 
   final Uri baseUrl;
   static const _timeout = Duration(seconds: 25);
@@ -57,12 +52,8 @@ class ChatService {
           )
           .timeout(_timeout);
       if (res.statusCode < 200 || res.statusCode >= 300) return null;
-<<<<<<< Updated upstream
-      final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
-=======
       final data =
           jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
->>>>>>> Stashed changes
       final text = (data['reply'] ?? '').toString().trim();
       if (text.isEmpty) return null;
       final steps = ((data['steps'] as List?) ?? const [])
@@ -85,19 +76,11 @@ class ChatService {
       'progress': ProblemLogic.progressOf(p),
       'steps': [
         for (final s in ProblemLogic.steps(p))
-<<<<<<< Updated upstream
-          {'text': s['text'], 'status': s['status']}
-      ],
-      'checkins': [
-        for (final c in cs.length > 5 ? cs.sublist(cs.length - 5) : cs)
-          {'date': c['date'], 'answer': c['answer'], 'note': c['note']}
-=======
           {'text': s['text'], 'status': s['status']},
       ],
       'checkins': [
         for (final c in cs.length > 5 ? cs.sublist(cs.length - 5) : cs)
           {'date': c['date'], 'answer': c['answer'], 'note': c['note']},
->>>>>>> Stashed changes
       ],
     };
   }
@@ -114,11 +97,8 @@ class LocalCoach {
     Map<String, dynamic>? problem,
   }) {
     switch (mode) {
-<<<<<<< Updated upstream
-=======
       case 'listen':
         return const ChatReply('أنا سامعك، خد وقتك واحكي براحتك. 🤍');
->>>>>>> Stashed changes
       case 'problem_brainstorm':
         final blob = problem == null
             ? text
@@ -186,13 +166,6 @@ class LocalCoach {
     final s = (step?['text'] ?? 'الخطوة').toString();
     switch (last?['answer']) {
       case 'done':
-<<<<<<< Updated upstream
-        return ChatReply(step != null
-            ? 'برافو على الخطوة دي. الخطوة الجاية: «$s». تحب نبدأ بيها بكرة؟'
-            : 'برافو، كل الخطوات خلصت. تحب نضيف خطوة تانية، ولا نعتبر المشكلة اتحلت؟');
-      case 'partial':
-        return const ChatReply('كويس إنك بدأت. إيه اللي فاضل منها؟ ممكن نكمّلها بكرة.');
-=======
         return ChatReply(
           step != null
               ? 'برافو على الخطوة دي. الخطوة الجاية: «$s». تحب نبدأ بيها بكرة؟'
@@ -202,7 +175,6 @@ class LocalCoach {
         return const ChatReply(
           'كويس إنك بدأت. إيه اللي فاضل منها؟ ممكن نكمّلها بكرة.',
         );
->>>>>>> Stashed changes
       case 'stuck':
         return ChatReply(
           'شكرًا إنك قلت إنها صعبة، ومفيش مشكلة. خلّينا نصغّرها:',
@@ -220,20 +192,6 @@ class LocalCoach {
   }
 
   static String _chat(String text, {required bool hasProblem}) {
-<<<<<<< Updated upstream
-    if (RegExp(r'نوم|مرهق|تعب|إرهاق|sleep|tired|exhausted', caseSensitive: false)
-        .hasMatch(text)) {
-      return 'واضح إن الراحة شاغلة بالك. إيه تغيير صغير ممكن يسهّل عليك الليلة؟';
-    }
-    if (RegExp(r'شغل|دراسة|امتحان|جامعة|work|study|exam|university',
-            caseSensitive: false)
-        .hasMatch(text)) {
-      return 'ضغط الشغل أو الدراسة ممكن يبقى تقيل. إيه أول خطوة صغيرة تقدر تعملها من غير ما تحل كل حاجة مرة واحدة؟';
-    }
-    if (RegExp(r'قلق|خايف|توتر|anxiety|worried|stress|afraid',
-            caseSensitive: false)
-        .hasMatch(text)) {
-=======
     if (RegExp(
       r'نوم|مرهق|تعب|إرهاق|sleep|tired|exhausted',
       caseSensitive: false,
@@ -250,15 +208,10 @@ class LocalCoach {
       r'قلق|خايف|توتر|anxiety|worried|stress|afraid',
       caseSensitive: false,
     ).hasMatch(text)) {
->>>>>>> Stashed changes
       return 'القلق مرهق فعلًا. تحب نجرب نفس هادي سوا، ولا تفضل تكمل حكي؟';
     }
     return hasProblem
         ? 'فهمتك. تحب نحوّل ده لخطوة صغيرة تضيفها لخطتك؟'
         : 'شكرًا إنك حكيت لي. تحب تقول لي أكتر عن الجزء اللي مأثر عليك؟';
   }
-<<<<<<< Updated upstream
 }
-=======
-}
->>>>>>> Stashed changes

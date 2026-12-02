@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
-<<<<<<< Updated upstream
-=======
 import 'package:flutter/services.dart';
->>>>>>> Stashed changes
 
 import '../data/eunoia_store.dart';
 import '../data/problem_logic.dart';
@@ -72,108 +69,6 @@ class _CheckinSheetState extends State<_CheckinSheet> {
     final step = ProblemLogic.currentStep(p);
     final allDone = step == null && ProblemLogic.steps(p).isNotEmpty;
 
-<<<<<<< Updated upstream
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-          22, 22, 22, 22 + MediaQuery.of(context).viewInsets.bottom),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('متابعة «$title»',
-                style: TextStyle(
-                    color: AppColors.gold,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold)),
-            const SizedBox(height: 12),
-            if (step == null) ...[
-              Text(
-                  allDone
-                      ? 'كل الخطوات اللي حددناها خلصت. إيه اللي بعد كده؟'
-                      : 'لسه مفيش خطوات للمشكلة دي. تحب نفكر فيها سوا؟',
-                  style: TextStyle(
-                      color: AppColors.cream, fontSize: 16, height: 1.7)),
-              const SizedBox(height: 16),
-              Wrap(spacing: 10, runSpacing: 8, children: [
-                if (allDone)
-                  FilledButton.icon(
-                      onPressed: _resolve,
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: const Text('المشكلة اتحلت')),
-                OutlinedButton.icon(
-                    onPressed: () => Navigator.pop(context, 'more'),
-                    icon: const Icon(Icons.lightbulb_outline),
-                    label: Text(allDone ? 'محتاج خطوة تانية' : 'نفكر سوا')),
-              ]),
-            ] else ...[
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                    color: AppColors.rail,
-                    borderRadius: BorderRadius.circular(16)),
-                child: Text('الخطوة: ${step['text']}',
-                    style: TextStyle(
-                        color: AppColors.cream,
-                        fontWeight: FontWeight.w600,
-                        height: 1.6)),
-              ),
-              const SizedBox(height: 14),
-              Text('عملت الخطوة دي؟',
-                  style: TextStyle(
-                      color: AppColors.cream,
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              for (final o in _options)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: _answer == o.$1
-                        ? AppColors.gold.withValues(alpha: .16)
-                        : AppColors.rail,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => setState(() => _answer = o.$1),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 13),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                              color: _answer == o.$1
-                                  ? AppColors.gold
-                                  : AppColors.border,
-                              width: _answer == o.$1 ? 1.6 : 1),
-                        ),
-                        child: Row(children: [
-                          Icon(o.$3, color: AppColors.gold, size: 22),
-                          const SizedBox(width: 12),
-                          Text(o.$2,
-                              style: TextStyle(
-                                  color: AppColors.cream, fontSize: 15.5)),
-                        ]),
-                      ),
-                    ),
-                  ),
-                ),
-              TextField(
-                controller: _note,
-                minLines: 1,
-                maxLines: 3,
-                textDirection: TextDirection.rtl,
-                decoration:
-                    const InputDecoration(hintText: 'تحب تضيف حاجة؟ (اختياري)'),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: _answer == null || _saving ? null : _submit,
-                child: const Text('تمام'),
-              ),
-            ],
-          ],
-=======
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
@@ -290,13 +185,8 @@ class _CheckinSheetState extends State<_CheckinSheet> {
               ],
             ],
           ),
->>>>>>> Stashed changes
         ),
       ),
     );
   }
-<<<<<<< Updated upstream
 }
-=======
-}
->>>>>>> Stashed changes

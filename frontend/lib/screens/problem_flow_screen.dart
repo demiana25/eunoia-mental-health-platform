@@ -53,47 +53,11 @@ class _ProblemFlowScreenState extends State<ProblemFlowScreen> {
       'problemId': id,
       'date': now.toIso8601String(),
       'text':
-<<<<<<< Updated upstream
-          'المشكلة: ${plan['title']}\nأكتر جزء شاغلني: ${_answers[1].text.trim()}\nاللي أتمنى يتغير: ${_answers[2].text.trim()}',
-=======
           'المشكلة: ${plan['title']}\nبدأت: ${_answers[1].text.trim()}\nتأثيرها: ${_answers[2].text.trim()}',
->>>>>>> Stashed changes
       'feelings': <String>[],
     });
     await store.save();
     if (!mounted) return;
-<<<<<<< Updated upstream
-    final startChat = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('اتسجلت في يومياتك'),
-        content: const Text(
-            'تحب نفكر سوا في خطوات صغيرة تبدأ بيها؟ هتلاقي الخطة والمتابعة اليومية في يومياتك.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('بعدين')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('يلا نفكر')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (startChat == true) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: const Text('نفكر في خطوات')),
-            body: ChatScreen(problem: plan),
-          ),
-        ),
-      );
-    } else {
-      Navigator.pop(context);
-    }
-=======
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
@@ -103,7 +67,6 @@ class _ProblemFlowScreenState extends State<ProblemFlowScreen> {
         ),
       ),
     );
->>>>>>> Stashed changes
   }
 
   @override

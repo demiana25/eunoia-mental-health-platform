@@ -21,10 +21,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int index = 0;
-<<<<<<< Updated upstream
-=======
   bool listenOnly = false;
->>>>>>> Stashed changes
   final store = EunoiaStore.instance;
 
   @override
@@ -44,9 +41,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (mounted) setState(() {});
   }
 
-<<<<<<< Updated upstream
-  void _select(int i) => setState(() => index = i);
-=======
   void _select(int i) => setState(() {
         index = i;
         if (i == 2) listenOnly = false;
@@ -56,16 +50,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
         index = 2;
         listenOnly = true;
       });
->>>>>>> Stashed changes
 
   @override
   Widget build(BuildContext context) {
     final pages = [
-<<<<<<< Updated upstream
-      HomeTab(onSelect: _select),
-=======
       HomeTab(onSelect: _select, onListenOnly: _openListeningChat),
->>>>>>> Stashed changes
       JournalScreen(onTab: _select),
       ChatScreen(listenOnly: listenOnly),
       RatingScreen(),
@@ -82,8 +71,4 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: pages[index],
     );
   }
-<<<<<<< Updated upstream
 }
-=======
-}
->>>>>>> Stashed changes
