@@ -274,7 +274,7 @@ class _BreathingScreenState extends State<BreathingScreen> {
               label: Text(_running
                   ? 'إيقاف مؤقت'
                   : _remaining > 0
-                      ? 'كمّلي التمرين'
+                      ? 'كمّل التمرين'
                       : 'ابدأ التمرين'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.gold,

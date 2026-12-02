@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -145,7 +144,7 @@ class _MobileHomeScreenState extends State<MobileHomeScreen> {
         Text(
           'مساحة أهدأ',
           textAlign: TextAlign.right,
-          style: GoogleFonts.cairo(
+          style: GoogleFonts.amiri(
             color: AppColors.gold,
             fontSize: 39,
             fontWeight: FontWeight.w800,
@@ -155,7 +154,7 @@ class _MobileHomeScreenState extends State<MobileHomeScreen> {
         Text(
           'لنفسك',
           textAlign: TextAlign.right,
-          style: GoogleFonts.cairo(
+          style: GoogleFonts.amiri(
             color: AppColors.cream,
             fontSize: 39,
             fontWeight: FontWeight.w800,
@@ -253,7 +252,7 @@ class _MobileHomeScreenState extends State<MobileHomeScreen> {
         Text(
           title,
           textAlign: TextAlign.right,
-          style: GoogleFonts.cairo(
+          style: GoogleFonts.amiri(
             color: AppColors.gold,
             fontSize: 24,
             fontWeight: FontWeight.w800,
@@ -392,7 +391,7 @@ class _MobileHomeScreenState extends State<MobileHomeScreen> {
           const SizedBox(height: 13),
           Text(
             'عن يونويا',
-            style: GoogleFonts.cairo(
+            style: GoogleFonts.amiri(
               color: AppColors.gold,
               fontSize: 23,
               fontWeight: FontWeight.w800,

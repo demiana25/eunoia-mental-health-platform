@@ -168,8 +168,8 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
   Widget _hero() {
     return Container(
       key: _homeKey,
-      constraints: const BoxConstraints(minHeight: 650),
-      padding: const EdgeInsets.fromLTRB(65, 145, 65, 70),
+      constraints: const BoxConstraints(minHeight: 540),
+      padding: const EdgeInsets.fromLTRB(65, 112, 65, 42),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1150),
@@ -187,9 +187,9 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                     Text(
                       'مساحة أهدأ\nلنفسك',
                       textAlign: TextAlign.right,
-                      style: GoogleFonts.cairo(
+                      style: GoogleFonts.amiri(
                         color: AppColors.gold,
-                        fontSize: 65,
+                        fontSize: 58,
                         height: 1.25,
                         fontWeight: FontWeight.w800,
                       ),
@@ -379,7 +379,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
 
     return Container(
       key: _featuresKey,
-              padding: const EdgeInsets.symmetric(horizontal: 65, vertical: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 65, vertical: 48),
       color: AppColors.rail.withValues(alpha: .55),
       child: Center(
         child: ConstrainedBox(
@@ -389,7 +389,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
             children: [
               Text(
                 'كل اللي تحتاجه في مكان واحد',
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.amiri(
                   color: AppColors.gold,
                   fontSize: 35,
                   fontWeight: FontWeight.w800,
@@ -401,25 +401,30 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
                 style: TextStyle(color: AppColors.muted, fontSize: 16),
               ),
               const SizedBox(height: 35),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: items.length,
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: 2.15,
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1030),
+                  child: GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: items.length,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 10,
+                      mainAxisSpacing: 10,
+                      childAspectRatio: 2.25,
+                    ),
+                    itemBuilder: (context, i) {
+                      final item = items[i];
+                      return _featureCard(
+                        item.$1,
+                        item.$2,
+                        item.$3,
+                      );
+                    },
+                  ),
                 ),
-                itemBuilder: (context, i) {
-                  final item = items[i];
-                  return _featureCard(
-                    item.$1,
-                    item.$2,
-                    item.$3,
-                  );
-                },
               ),
             ],
           ),
@@ -452,7 +457,7 @@ class _DesktopHomeScreenState extends State<DesktopHomeScreen> {
               Text(
                 'يونويا مساحة ليك',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.cairo(
+                style: GoogleFonts.amiri(
                   color: AppColors.cream,
                   fontSize: 38,
                   fontWeight: FontWeight.w800,

@@ -1,10 +1,13 @@
 // ignore_for_file: prefer_const_constructors
 // ملحوظة: الـ const متشال عمدًا من الكروت عشان تتبني تاني لما الثيم يتغير.
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:google_fonts/google_fonts.dart';
+
 import '../data/auth_session.dart';
 import '../data/eunoia_store.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand_mark.dart';
 import '../widgets/cinematic_background.dart';
@@ -33,12 +36,17 @@ class _WebHomeScreenState extends State<WebHomeScreen>
   final _aboutKey = GlobalKey();
 
   late final AnimationController _boot = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1400));
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  );
   late final AnimationController _intro = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1000));
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  );
   late final AnimationController _float = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1400))
-    ..repeat(reverse: true);
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat(reverse: true);
   bool _signedIn = false;
 
   @override
@@ -101,17 +109,42 @@ class _WebHomeScreenState extends State<WebHomeScreen>
   Future<void> _openAuth({required bool register}) async {
     if (_signedIn && !register) {
       final email = await AuthSession.email;
-      if (email != null) await EunoiaStore.instance.activateAccount(email);
+      if (email != null) {
+        await EunoiaStore.instance.activateAccount(email);
+        unawaited(_syncSessionFromBackend(email));
+      }
       if (!mounted) return;
       Navigator.pushReplacement(
-          context, MaterialPageRoute(builder: (_) => DashboardScreen()));
+        context,
+        MaterialPageRoute(builder: (_) => DashboardScreen()),
+      );
       return;
     }
     if (!mounted) return;
     Navigator.push(
-        context,
-        MaterialPageRoute(
-            builder: (_) => AuthScreen(startAsRegister: register)));
+      context,
+      MaterialPageRoute(builder: (_) => AuthScreen(startAsRegister: register)),
+    );
+  }
+
+  Future<void> _syncSessionFromBackend(String email) async {
+    final token = await AuthSession.token;
+    if (token == null || token.trim().isEmpty) return;
+    final service = AuthService();
+    try {
+      final result = await service.fetchMe(token: token);
+      final rawUser = result['user'];
+      if (rawUser is Map) {
+        await EunoiaStore.instance.syncFromBackend(
+          Map<String, dynamic>.from(rawUser),
+          email: email,
+        );
+      }
+    } catch (_) {
+      // Backend offline or /api/auth/me not enabled yet; keep local data.
+    } finally {
+      service.close();
+    }
   }
 
   @override
@@ -130,7 +163,9 @@ class _WebHomeScreenState extends State<WebHomeScreen>
           );
           if (constraints.maxWidth >= designWidth) return page;
           return SingleChildScrollView(
-              scrollDirection: Axis.horizontal, child: page);
+            scrollDirection: Axis.horizontal,
+            child: page,
+          );
         },
       ),
     );
@@ -162,8 +197,11 @@ class _WebHomeScreenState extends State<WebHomeScreen>
             animation: _boot,
             builder: (context, _) {
               if (_boot.isCompleted) return const SizedBox.shrink();
-              final fade = (1.0 - (_boot.value.clamp(0.7, 1.0) - 0.7) / 0.3)
-                  .clamp(0.0, 1.0);
+              final fade =
+                  (1.0 - (_boot.value.clamp(0.7, 1.0) - 0.7) / 0.3).clamp(
+                0.0,
+                1.0,
+              );
               if (fade <= 0.001) return const SizedBox.shrink();
               return Positioned.fill(
                 child: IgnorePointer(
@@ -174,7 +212,7 @@ class _WebHomeScreenState extends State<WebHomeScreen>
                       child: Center(
                         child: Text(
                           'E U N O I A',
-                          style: GoogleFonts.cairo(
+                          style: GoogleFonts.amiri(
                             color: AppColors.gold,
                             fontSize: 22,
                             letterSpacing: 8,
@@ -196,12 +234,7 @@ class _WebHomeScreenState extends State<WebHomeScreen>
         padding: const EdgeInsets.symmetric(horizontal: 28),
         decoration: BoxDecoration(
           color: AppColors.rail,
-          border: Border(
-            bottom: BorderSide(
-              color: AppColors.border,
-              width: 1,
-            ),
-          ),
+          border: Border(bottom: BorderSide(color: AppColors.border, width: 1)),
         ),
         child: Row(
           children: [
@@ -227,14 +260,17 @@ class _WebHomeScreenState extends State<WebHomeScreen>
               child: Text(
                 _signedIn ? 'مساحتك' : 'تسجيل الدخول',
                 style: TextStyle(
-                    color: AppColors.cream,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13),
+                  color: AppColors.cream,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
               ),
             ),
             const SizedBox(width: 8),
-            _outlineButton(_signedIn ? 'ادخل' : 'ابدأ',
-                () => _openAuth(register: !_signedIn)),
+            _outlineButton(
+              _signedIn ? 'ادخل' : 'ابدأ',
+              () => _openAuth(register: !_signedIn),
+            ),
           ],
         ),
       );
@@ -248,24 +284,26 @@ class _WebHomeScreenState extends State<WebHomeScreen>
         child: Text(
           label,
           style: TextStyle(
-              color: AppColors.muted,
-              fontSize: 13,
-              fontWeight: FontWeight.w700),
+            color: AppColors.muted,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       );
 
   Widget _hero() {
     final fade = CurvedAnimation(parent: _intro, curve: Curves.easeOutCubic);
     return SizedBox(
-      height: 920,
+      height: 680,
       child: FadeTransition(
         opacity: fade,
         child: SlideTransition(
-          position:
-              Tween<Offset>(begin: const Offset(0, 0.05), end: Offset.zero)
-                  .animate(fade),
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.05),
+            end: Offset.zero,
+          ).animate(fade),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(72, 120, 72, 28),
+            padding: const EdgeInsets.fromLTRB(72, 92, 72, 20),
             child: Column(
               children: [
                 Row(
@@ -275,19 +313,24 @@ class _WebHomeScreenState extends State<WebHomeScreen>
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                          color: AppColors.gold,
-                          borderRadius: BorderRadius.circular(12)),
-                      child: Icon(Icons.eco_outlined,
-                          color: AppColors.forestDark, size: 24),
+                        color: AppColors.gold,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.eco_outlined,
+                        color: AppColors.forestDark,
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Text(
                       'E U N O I A',
-                      style: GoogleFonts.cairo(
-                          color: AppColors.cream,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 2),
+                      style: GoogleFonts.amiri(
+                        color: AppColors.cream,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
+                      ),
                     ),
                   ],
                 ),
@@ -296,41 +339,56 @@ class _WebHomeScreenState extends State<WebHomeScreen>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                            color: AppColors.gold, shape: BoxShape.circle)),
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: AppColors.gold,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
                     const SizedBox(width: 8),
-                    Text('رفاهية هادئة · من غير تشخيص',
-                        style: TextStyle(
-                            color: AppColors.gold,
-                            fontSize: 12,
-                            letterSpacing: 1.4,
-                            fontWeight: FontWeight.w700)),
+                    Text(
+                      'رفاهية هادئة · من غير تشخيص',
+                      style: TextStyle(
+                        color: AppColors.gold,
+                        fontSize: 12,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text('فهم أهدأ',
-                    style: TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 14,
-                        letterSpacing: 3,
-                        fontWeight: FontWeight.w700)),
+                Text(
+                  'فهم أهدأ',
+                  style: TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 14,
+                    letterSpacing: 3,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(height: 8),
-                Text('مساحة أهدأ',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.cairo(
-                        color: AppColors.gold,
-                        fontSize: 84,
-                        height: 1.02,
-                        fontWeight: FontWeight.w800)),
-                Text('لنفسك',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.cairo(
-                        color: AppColors.cream,
-                        fontSize: 84,
-                        height: 1.02,
-                        fontWeight: FontWeight.w800)),
+                Text(
+                  'مساحة أهدأ',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.amiri(
+                    color: AppColors.gold,
+                    fontSize: 64,
+                    height: 1.02,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  'لنفسك',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.amiri(
+                    color: AppColors.cream,
+                    fontSize: 64,
+                    height: 1.02,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
@@ -338,7 +396,10 @@ class _WebHomeScreenState extends State<WebHomeScreen>
                     'تقدر هنا تطمّن على نفسك، وتلاحظ أنماطك، وتلاقي خطوات صغيرة للأمام. بلا أحكام، بلا ضغوط، وبلا تشخيص.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        color: AppColors.muted, fontSize: 16, height: 1.8),
+                      color: AppColors.muted,
+                      fontSize: 16,
+                      height: 1.8,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 26),
@@ -346,14 +407,18 @@ class _WebHomeScreenState extends State<WebHomeScreen>
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _outlineButton(
-                        'ابدأ المساحة', () => _openAuth(register: true),
-                        icon: Icons.arrow_back),
+                      'ابدأ المساحة',
+                      () => _openAuth(register: true),
+                      icon: Icons.arrow_back,
+                    ),
                     const SizedBox(width: 14),
                     _ghostButton(
-                        'تسجيل الدخول', () => _openAuth(register: false)),
+                      'تسجيل الدخول',
+                      () => _openAuth(register: false),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 36),
+                const SizedBox(height: 20),
                 _stats(),
                 const Spacer(),
                 AnimatedBuilder(
@@ -362,13 +427,19 @@ class _WebHomeScreenState extends State<WebHomeScreen>
                     offset: Offset(0, 8 * _float.value),
                     child: Column(
                       children: [
-                        Text('مرر لأسفل',
-                            style: TextStyle(
-                                color: AppColors.muted,
-                                fontSize: 11,
-                                letterSpacing: 2)),
-                        Icon(Icons.keyboard_arrow_down,
-                            color: AppColors.gold, size: 20),
+                        Text(
+                          'مرر لأسفل',
+                          style: TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 11,
+                            letterSpacing: 2,
+                          ),
+                        ),
+                        Icon(
+                          Icons.keyboard_arrow_down,
+                          color: AppColors.gold,
+                          size: 20,
+                        ),
                       ],
                     ),
                   ),
@@ -384,9 +455,10 @@ class _WebHomeScreenState extends State<WebHomeScreen>
   Widget _stats() => Container(
         padding: const EdgeInsets.only(top: 18),
         decoration: BoxDecoration(
-            border: Border(
-                top: BorderSide(
-                    color: AppColors.border.withValues(alpha: 0.7)))),
+          border: Border(
+            top: BorderSide(color: AppColors.border.withValues(alpha: 0.7)),
+          ),
+        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -394,13 +466,19 @@ class _WebHomeScreenState extends State<WebHomeScreen>
             _stat('يوميات', 'مساحة خاصة'),
             _stat('خطة', 'أمانك'),
             Container(
-                width: 1,
-                height: 36,
-                margin: const EdgeInsets.symmetric(horizontal: 18),
-                color: AppColors.border),
-            Text('ابدأ بهدوء  ·  بلا تشخيص',
-                style: TextStyle(
-                    color: AppColors.muted, fontSize: 12, letterSpacing: 0.6)),
+              width: 1,
+              height: 36,
+              margin: const EdgeInsets.symmetric(horizontal: 18),
+              color: AppColors.border,
+            ),
+            Text(
+              'ابدأ بهدوء  ·  بلا تشخيص',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontSize: 12,
+                letterSpacing: 0.6,
+              ),
+            ),
           ],
         ),
       );
@@ -409,15 +487,23 @@ class _WebHomeScreenState extends State<WebHomeScreen>
         padding: const EdgeInsets.symmetric(horizontal: 22),
         child: Column(
           children: [
-            Text(value,
-                style: GoogleFonts.cairo(
-                    color: AppColors.gold,
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800)),
+            Text(
+              value,
+              style: GoogleFonts.amiri(
+                color: AppColors.gold,
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             const SizedBox(height: 2),
-            Text(label,
-                style: TextStyle(
-                    color: AppColors.muted, fontSize: 11, letterSpacing: 0.4)),
+            Text(
+              label,
+              style: TextStyle(
+                color: AppColors.muted,
+                fontSize: 11,
+                letterSpacing: 0.4,
+              ),
+            ),
           ],
         ),
       );
@@ -428,59 +514,84 @@ class _WebHomeScreenState extends State<WebHomeScreen>
         title: 'مساحات وتقنيات ذكية\nتعمل معًا',
         subtitle:
             'أدوات يونويا المتكاملة: تنفّس، كتابة، حكي، متابعة، أمان، مع إمكانيات ذكاء اصطناعي تفهم تعابيرك وصوتك من غير تشخيص أو قياس.',
-        child: GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 2.7,
-          children: [
-            HoverCard(
-              child: _FeatureCardContent('01', Icons.air, 'تنفّس هادئ',
-                  'دقيقة أو دقيقتين من الشهيق والزفير، وتقدر توقف لو الإحساس مش مريح.'),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1040),
+            child: GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 2.25,
+              children: [
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '01',
+                    Icons.air,
+                    'تنفّس هادئ',
+                    'دقيقة أو دقيقتين من الشهيق والزفير، وتقدر توقف لو الإحساس مش مريح.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '02',
+                    Icons.edit_note,
+                    'يومياتك',
+                    'اكتب اللي في بالك من غير ترتيب. اليوميات محفوظة على جهازك.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '03',
+                    Icons.forum_outlined,
+                    'احكي',
+                    'مساحة كلام تجريبية تساعدك ترتب أفكارك، ومش بديل عن مختص.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '04',
+                    Icons.insights_outlined,
+                    'متابعة اختيارية',
+                    'أسئلة قصيرة تلاحظ بيها التغيّر. مفيش درجة، ومفيش تشخيص.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '05',
+                    Icons.favorite_border,
+                    'خطة الأمان',
+                    'خطوات ترجع لها وقت الضغط: علامات، أشخاص، وأماكن أمان.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '06',
+                    Icons.lock_outline,
+                    'خصوصيتك',
+                    'حسابك يفتح مساحتك. أفكارك تفضل شخصية، من غير ملف عام.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '07',
+                    Icons.face_retouching_natural_outlined,
+                    'تحليل تعابير الوش (Facial Emotion)',
+                    'تحليل عميق للفيديو بالـ CNN الذكي بيقرأ تعابير الوش الدقيقة والمشاعر من غير أي مجهود منك.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '08',
+                    Icons.mic_none_outlined,
+                    'كشف نبرة الصوت والضغط (Voice Stress)',
+                    'استخراج بصمة الصوت بترددات MFCC عشان يلقط نبرة كلامك ومستوى الضغط والتوتر بمنتهى الدقة.',
+                  ),
+                ),
+              ],
             ),
-            HoverCard(
-              child: _FeatureCardContent('02', Icons.edit_note, 'يومياتك',
-                  'اكتب اللي في بالك من غير ترتيب. اليوميات محفوظة على جهازك.'),
-            ),
-            HoverCard(
-              child: _FeatureCardContent('03', Icons.forum_outlined, 'احكي',
-                  'مساحة كلام تجريبية تساعدك ترتب أفكارك، ومش بديل عن مختص.'),
-            ),
-            HoverCard(
-              child: _FeatureCardContent(
-                  '04',
-                  Icons.insights_outlined,
-                  'متابعة اختيارية',
-                  'أسئلة قصيرة تلاحظ بيها التغيّر. مفيش درجة، ومفيش تشخيص.'),
-            ),
-            HoverCard(
-              child: _FeatureCardContent(
-                  '05',
-                  Icons.favorite_border,
-                  'خطة الأمان',
-                  'خطوات ترجع لها وقت الضغط: علامات، أشخاص، وأماكن أمان.'),
-            ),
-            HoverCard(
-              child: _FeatureCardContent('06', Icons.lock_outline, 'خصوصيتك',
-                  'حسابك يفتح مساحتك. أفكارك تفضل شخصية، من غير ملف عام.'),
-            ),
-            HoverCard(
-              child: _FeatureCardContent(
-                  '07',
-                  Icons.face_retouching_natural_outlined,
-                  'تحليل تعابير الوش (Facial Emotion)',
-                  'تحليل عميق للفيديو بالـ CNN الذكي بيقرأ تعابير الوش الدقيقة والمشاعر من غير أي مجهود منك.'),
-            ),
-            HoverCard(
-              child: _FeatureCardContent(
-                  '08',
-                  Icons.mic_none_outlined,
-                  'كشف نبرة الصوت والضغط (Voice Stress)',
-                  'استخراج بصمة الصوت بترددات MFCC عشان يلقط نبرة كلامك ومستوى الضغط والتوتر بمنتهى الدقة.'),
-            ),
-          ],
+          ),
         ),
       );
 
@@ -490,39 +601,68 @@ class _WebHomeScreenState extends State<WebHomeScreen>
         title: 'من أول دخول\nلحد خطوة صغيرة',
         subtitle:
             'ست خطوات بهدوء، بنفس مسار التطبيق: حساب، مساحة، إحساس، كتابة، تنفّس، ثم مراجعة.',
-        child: GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 4.4,
-          children: [
-            HoverCard(
-              child: _StepCardContent('01', Icons.person_add_alt_1_outlined,
-                  'أنشئ حسابك', 'اسم، بريد، كلمة مرور، ورقم طوارئ.'),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 2.2,
+              children: [
+                HoverCard(
+                  child: _StepCardContent(
+                    '01',
+                    Icons.person_add_alt_1_outlined,
+                    'أنشئ حسابك',
+                    'اسم، بريد، كلمة مرور، ورقم طوارئ.',
+                  ),
+                ),
+                HoverCard(
+                  child: _StepCardContent(
+                    '02',
+                    Icons.dashboard_outlined,
+                    'ادخل مساحتك',
+                    'لوحة واحدة تجمع أدواتك.',
+                  ),
+                ),
+                HoverCard(
+                  child: _StepCardContent(
+                    '03',
+                    Icons.mood_outlined,
+                    'سجّل إحساسك',
+                    'اختَر الأقرب لك، من غير حكم.',
+                  ),
+                ),
+                HoverCard(
+                  child: _StepCardContent(
+                    '04',
+                    Icons.edit_outlined,
+                    'اكتب يومية',
+                    'إحساس واحد يكفي كبداية.',
+                  ),
+                ),
+                HoverCard(
+                  child: _StepCardContent(
+                    '05',
+                    Icons.air,
+                    'تنفّس بهدوء',
+                    'شهيق، ثبات، ثم زفير أطول.',
+                  ),
+                ),
+                HoverCard(
+                  child: _StepCardContent(
+                    '06',
+                    Icons.insights_outlined,
+                    'راجع بهدوء',
+                    'شوف تسجيلاتك عبر الوقت.',
+                  ),
+                ),
+              ],
             ),
-            HoverCard(
-              child: _StepCardContent('02', Icons.dashboard_outlined,
-                  'ادخل مساحتك', 'لوحة واحدة تجمع أدواتك.'),
-            ),
-            HoverCard(
-              child: _StepCardContent('03', Icons.mood_outlined, 'سجّل إحساسك',
-                  'اختَر الأقرب لك، من غير حكم.'),
-            ),
-            HoverCard(
-              child: _StepCardContent('04', Icons.edit_outlined, 'اكتب يومية',
-                  'إحساس واحد يكفي كبداية.'),
-            ),
-            HoverCard(
-              child: _StepCardContent(
-                  '05', Icons.air, 'تنفّس بهدوء', 'شهيق، ثبات، ثم زفير أطول.'),
-            ),
-            HoverCard(
-              child: _StepCardContent('06', Icons.insights_outlined,
-                  'راجع بهدوء', 'شوف تسجيلاتك عبر الوقت.'),
-            ),
-          ],
+          ),
         ),
       );
 
@@ -536,24 +676,33 @@ class _WebHomeScreenState extends State<WebHomeScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('التحدي',
-                      style: TextStyle(
-                          color: AppColors.gold,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.2,
-                          fontSize: 12)),
+                  Text(
+                    'التحدي',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.2,
+                      fontSize: 12,
+                    ),
+                  ),
                   const SizedBox(height: 12),
-                  Text('اليوم تقيل لما مفيش مكان ترجع له.',
-                      style: GoogleFonts.cairo(
-                          color: AppColors.cream,
-                          fontSize: 40,
-                          fontWeight: FontWeight.w800,
-                          height: 1.25)),
+                  Text(
+                    'اليوم تقيل لما مفيش مكان ترجع له.',
+                    style: GoogleFonts.amiri(
+                      color: AppColors.cream,
+                      fontSize: 40,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                    ),
+                  ),
                   const SizedBox(height: 14),
                   Text(
                     'الكلام لوحده مش دايمًا كفاية. أحيانًا محتاج مساحة تكتب فيها، ولحظة تنفّس، وخطة تعرف ترجع لها قبل ما الضغط يكبر. يونويا اتبنت للأيام الواضحة... والأيام اللي مش كذلك.',
                     style: TextStyle(
-                        color: AppColors.muted, fontSize: 16, height: 1.8),
+                      color: AppColors.muted,
+                      fontSize: 16,
+                      height: 1.8,
+                    ),
                   ),
                 ],
               ),
@@ -576,25 +725,30 @@ class _WebHomeScreenState extends State<WebHomeScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('الحل',
-                      style: TextStyle(
-                          color: AppColors.gold,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.2,
-                          fontSize: 12)),
+                  Text(
+                    'الحل',
+                    style: TextStyle(
+                      color: AppColors.gold,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.2,
+                      fontSize: 12,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   RichText(
                     text: TextSpan(
-                      style: GoogleFonts.cairo(
-                          color: AppColors.cream,
-                          fontSize: 40,
-                          fontWeight: FontWeight.w800,
-                          height: 1.25),
+                      style: GoogleFonts.amiri(
+                        color: AppColors.cream,
+                        fontSize: 40,
+                        fontWeight: FontWeight.w800,
+                        height: 1.25,
+                      ),
                       children: [
                         const TextSpan(text: 'مكان واحد. '),
                         TextSpan(
-                            text: 'خطوات صغيرة.',
-                            style: TextStyle(color: AppColors.gold)),
+                          text: 'خطوات صغيرة.',
+                          style: TextStyle(color: AppColors.gold),
+                        ),
                         const TextSpan(text: ' صورة أهدأ.'),
                       ],
                     ),
@@ -603,7 +757,10 @@ class _WebHomeScreenState extends State<WebHomeScreen>
                   Text(
                     'يونويا تجمع التنفّس واليوميات والحكي وخطة الأمان في مساحة خاصة. تلاحظ الإشارة من غير وصمة، وتفضل أنت صاحب الخطوة الجاية. مش تشخيص، ومش خدمة طوارئ.',
                     style: TextStyle(
-                        color: AppColors.muted, fontSize: 16, height: 1.8),
+                      color: AppColors.muted,
+                      fontSize: 16,
+                      height: 1.8,
+                    ),
                   ),
                 ],
               ),
@@ -618,34 +775,52 @@ class _WebHomeScreenState extends State<WebHomeScreen>
         title: 'أربع ممارسات،\nوطبقة أمان',
         subtitle:
             'كل أداة ليها دور واضح. تقدر تستخدم واحدة، أو تمشي بينهم براحتك.',
-        child: GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-          childAspectRatio: 4.0,
-          children: [
-            HoverCard(
-              child: _FeatureCardContent('01', Icons.air, 'التنفّس',
-                  'مؤقت بسيط: أربع ثوانٍ شهيق، ثانيتان ثبات، ست ثوانٍ زفير. توقف في أي لحظة.'),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 900),
+            child: GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 3.0,
+              children: [
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '01',
+                    Icons.air,
+                    'التنفّس',
+                    'مؤقت بسيط: أربع ثوانٍ شهيق، ثانيتان ثبات، ست ثوانٍ زفير. توقف في أي لحظة.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '02',
+                    Icons.edit_note,
+                    'اليوميات',
+                    'نص حر وإحساسات اختيارية. محفوظة محليًا مع حسابك على الجهاز.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '03',
+                    Icons.forum_outlined,
+                    'الحكي',
+                    'ردود تجريبية تساعدك تفكر بصوت عالٍ، مع تنبيه لو الكلام فيه خطر.',
+                  ),
+                ),
+                HoverCard(
+                  child: _FeatureCardContent(
+                    '04',
+                    Icons.shield_outlined,
+                    'الأمان والمتابعة',
+                    'خطة تكتبها بنفسك، وأسئلة متابعة اختيارية من غير درجة.',
+                  ),
+                ),
+              ],
             ),
-            HoverCard(
-              child: _FeatureCardContent('02', Icons.edit_note, 'اليوميات',
-                  'نص حر وإحساسات اختيارية. محفوظة محليًا مع حسابك على الجهاز.'),
-            ),
-            HoverCard(
-              child: _FeatureCardContent('03', Icons.forum_outlined, 'الحكي',
-                  'ردود تجريبية تساعدك تفكر بصوت عالٍ، مع تنبيه لو الكلام فيه خطر.'),
-            ),
-            HoverCard(
-              child: _FeatureCardContent(
-                  '04',
-                  Icons.shield_outlined,
-                  'الأمان والمتابعة',
-                  'خطة تكتبها بنفسك، وأسئلة متابعة اختيارية من غير درجة.'),
-            ),
-          ],
+          ),
         ),
       );
 
@@ -654,18 +829,24 @@ class _WebHomeScreenState extends State<WebHomeScreen>
         padding: const EdgeInsets.fromLTRB(72, 36, 72, 12),
         child: Column(
           children: [
-            Text('الخصوصية',
-                style: TextStyle(
-                    color: AppColors.gold,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2)),
+            Text(
+              'الخصوصية',
+              style: TextStyle(
+                color: AppColors.gold,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+              ),
+            ),
             const SizedBox(height: 10),
-            Text('بياناتك مش منتج.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.cairo(
-                    color: AppColors.cream,
-                    fontSize: 42,
-                    fontWeight: FontWeight.w800)),
+            Text(
+              'بياناتك مش منتج.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.amiri(
+                color: AppColors.cream,
+                fontSize: 42,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             const SizedBox(height: 8),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 680),
@@ -680,28 +861,37 @@ class _WebHomeScreenState extends State<WebHomeScreen>
             Row(
               children: [
                 Expanded(
-                    child: HoverCard(
-                        child: _FeatureCardContent(
-                            '01',
-                            Icons.phonelink_lock,
-                            'حسابك مفتاح مساحتك',
-                            'الدخول والخروج عبر نفس خدمة المصادقة الموجودة في التطبيق.'))),
+                  child: HoverCard(
+                    child: _FeatureCardContent(
+                      '01',
+                      Icons.phonelink_lock,
+                      'حسابك مفتاح مساحتك',
+                      'الدخول والخروج عبر نفس خدمة المصادقة الموجودة في التطبيق.',
+                    ),
+                  ),
+                ),
                 SizedBox(width: 16),
                 Expanded(
-                    child: HoverCard(
-                        child: _FeatureCardContent(
-                            '02',
-                            Icons.sd_storage_outlined,
-                            'حفظ محلي',
-                            'اليوميات والإحساس وخطة الأمان تتسجل على الجهاز بعد تسجيل الدخول.'))),
+                  child: HoverCard(
+                    child: _FeatureCardContent(
+                      '02',
+                      Icons.sd_storage_outlined,
+                      'حفظ محلي',
+                      'اليوميات والإحساس وخطة الأمان تتسجل على الجهاز بعد تسجيل الدخول.',
+                    ),
+                  ),
+                ),
                 SizedBox(width: 16),
                 Expanded(
-                    child: HoverCard(
-                        child: _FeatureCardContent(
-                            '03',
-                            Icons.health_and_safety_outlined,
-                            'حدود واضحة',
-                            'أداة دعم وتأمل. ليست تشخيصًا، وليست بديلًا عن رعاية مختص أو الطوارئ.'))),
+                  child: HoverCard(
+                    child: _FeatureCardContent(
+                      '03',
+                      Icons.health_and_safety_outlined,
+                      'حدود واضحة',
+                      'أداة دعم وتأمل. ليست تشخيصًا، وليست بديلًا عن رعاية مختص أو الطوارئ.',
+                    ),
+                  ),
+                ),
               ],
             ),
           ],
@@ -721,28 +911,35 @@ class _WebHomeScreenState extends State<WebHomeScreen>
           children: [
             Icon(Icons.eco_outlined, color: AppColors.gold, size: 28),
             const SizedBox(height: 16),
-            Text('ابدأ النهارده',
-                style: TextStyle(
-                    color: AppColors.gold,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    fontSize: 12)),
+            Text(
+              'ابدأ النهارده',
+              style: TextStyle(
+                color: AppColors.gold,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                fontSize: 12,
+              ),
+            ),
             const SizedBox(height: 10),
-            Text('ابدأ من المكان اللي أنت فيه.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.cairo(
-                    color: AppColors.cream,
-                    fontSize: 44,
-                    fontWeight: FontWeight.w800,
-                    height: 1.25)),
+            Text(
+              'ابدأ من المكان اللي أنت فيه.',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.amiri(
+                color: AppColors.cream,
+                fontSize: 44,
+                fontWeight: FontWeight.w800,
+                height: 1.25,
+              ),
+            ),
             const SizedBox(height: 12),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
               child: Text(
-                  'مساحة خاصة، خطوات صغيرة، ومن غير أحكام. رحلتك للوضوح تبدأ لما تقرر.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: AppColors.muted, fontSize: 16, height: 1.7)),
+                'مساحة خاصة، خطوات صغيرة، ومن غير أحكام. رحلتك للوضوح تبدأ لما تقرر.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    color: AppColors.muted, fontSize: 16, height: 1.7),
+              ),
             ),
             const SizedBox(height: 24),
             Row(
@@ -766,8 +963,10 @@ class _WebHomeScreenState extends State<WebHomeScreen>
               ],
             ),
             const SizedBox(height: 18),
-            Text('أداة دعم وتأمل فقط — ليست بديلًا عن الاستشارة المتخصصة.',
-                style: TextStyle(color: AppColors.coral, fontSize: 13)),
+            Text(
+              'أداة دعم وتأمل فقط — ليست بديلًا عن الاستشارة المتخصصة.',
+              style: TextStyle(color: AppColors.coral, fontSize: 13),
+            ),
           ],
         ),
       );
@@ -789,66 +988,92 @@ class _WebHomeScreenState extends State<WebHomeScreen>
             const SizedBox(height: 18),
             Row(
               children: [
-                Text('يونويا',
-                    style: TextStyle(
-                        color: AppColors.gold, fontWeight: FontWeight.w800)),
+                Text(
+                  'يونويا',
+                  style: TextStyle(
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(width: 16),
                 Text('رفاهيتك ملك لك.',
                     style: TextStyle(color: AppColors.muted)),
                 const Spacer(),
                 TextButton(
-                    onPressed: () => _openAuth(register: false),
-                    child: Text('تسجيل الدخول',
-                        style: TextStyle(color: AppColors.muted))),
+                  onPressed: () => _openAuth(register: false),
+                  child: Text(
+                    'تسجيل الدخول',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                ),
                 TextButton(
-                    onPressed: () => _openAuth(register: true),
-                    child: Text('إنشاء حساب',
-                        style: TextStyle(color: AppColors.muted))),
+                  onPressed: () => _openAuth(register: true),
+                  child: Text(
+                    'إنشاء حساب',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                ),
                 TextButton(
-                    onPressed: () => _to(_privacyKey),
-                    child: Text('الخصوصية',
-                        style: TextStyle(color: AppColors.muted))),
+                  onPressed: () => _to(_privacyKey),
+                  child: Text('الخصوصية',
+                      style: TextStyle(color: AppColors.muted)),
+                ),
                 TextButton(
-                    onPressed: () => _to(_aboutKey),
-                    child: Text('عن يونويا',
-                        style: TextStyle(color: AppColors.muted))),
+                  onPressed: () => _to(_aboutKey),
+                  child: Text(
+                    'عن يونويا',
+                    style: TextStyle(color: AppColors.muted),
+                  ),
+                ),
               ],
             ),
           ],
         ),
       );
 
-  Widget _section(
-          {required GlobalKey key,
-          required String eyebrow,
-          required String title,
-          required String subtitle,
-          required Widget child}) =>
+  Widget _section({
+    required GlobalKey key,
+    required String eyebrow,
+    required String title,
+    required String subtitle,
+    required Widget child,
+  }) =>
       Padding(
         key: key,
         padding: const EdgeInsets.fromLTRB(72, 30, 72, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(eyebrow,
-                style: TextStyle(
-                    color: AppColors.gold,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
-                    fontSize: 12)),
+            Text(
+              eyebrow,
+              style: TextStyle(
+                color: AppColors.gold,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                fontSize: 12,
+              ),
+            ),
             const SizedBox(height: 7),
-            Text(title,
-                style: GoogleFonts.cairo(
-                    color: AppColors.cream,
-                    fontSize: 38,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15)),
+            Text(
+              title,
+              style: GoogleFonts.amiri(
+                color: AppColors.cream,
+                fontSize: 38,
+                fontWeight: FontWeight.w800,
+                height: 1.15,
+              ),
+            ),
             const SizedBox(height: 7),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 640),
-              child: Text(subtitle,
-                  style: TextStyle(
-                      color: AppColors.muted, fontSize: 15, height: 1.55)),
+              child: Text(
+                subtitle,
+                style: TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 15,
+                  height: 1.55,
+                ),
+              ),
             ),
             const SizedBox(height: 18),
             child,
@@ -863,8 +1088,9 @@ class _WebHomeScreenState extends State<WebHomeScreen>
           foregroundColor: AppColors.gold,
           side: BorderSide(color: AppColors.gold.withValues(alpha: 0.85)),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
         ),
         icon: Icon(icon ?? Icons.arrow_back, size: 16),
         label: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -1010,11 +1236,16 @@ class _StepCardContent extends StatelessWidget {
               height: 42,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: AppColors.gold.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12)),
-              child: Text(index,
-                  style: TextStyle(
-                      color: AppColors.gold, fontWeight: FontWeight.w800)),
+                color: AppColors.gold.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                index,
+                style: TextStyle(
+                  color: AppColors.gold,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
             const SizedBox(width: 14),
             Icon(icon, color: AppColors.gold, size: 20),
@@ -1024,13 +1255,22 @@ class _StepCardContent extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(title,
-                      style: TextStyle(
-                          color: AppColors.cream, fontWeight: FontWeight.w800)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: AppColors.cream,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(body,
-                      style: TextStyle(
-                          color: AppColors.muted, fontSize: 12, height: 1.35)),
+                  Text(
+                    body,
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                      height: 1.35,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -1059,11 +1299,19 @@ class _SignalPanel extends StatelessWidget {
             _SignalRow(
                 Icons.air, 'تنفّس', 'لحظة حاضر', 'شهيق هادي، ثم زفير أطول.'),
             SizedBox(height: 12),
-            _SignalRow(Icons.edit_note, 'يوميات', 'كتابة حرة',
-                'إحساس واحد يكفي كبداية.'),
+            _SignalRow(
+              Icons.edit_note,
+              'يوميات',
+              'كتابة حرة',
+              'إحساس واحد يكفي كبداية.',
+            ),
             SizedBox(height: 12),
-            _SignalRow(Icons.forum_outlined, 'حكي', 'مساحة كلام',
-                'ترتب أفكارك من غير حكم.'),
+            _SignalRow(
+              Icons.forum_outlined,
+              'حكي',
+              'مساحة كلام',
+              'ترتب أفكارك من غير حكم.',
+            ),
           ],
         ),
       );
@@ -1092,19 +1340,28 @@ class _SignalRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style: TextStyle(
-                          color: AppColors.cream, fontWeight: FontWeight.w800)),
-                  Text(body,
-                      style: TextStyle(color: AppColors.muted, fontSize: 12)),
+                  Text(
+                    title,
+                    style: TextStyle(
+                      color: AppColors.cream,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    body,
+                    style: TextStyle(color: AppColors.muted, fontSize: 12),
+                  ),
                 ],
               ),
             ),
-            Text(badge,
-                style: TextStyle(
-                    color: AppColors.gold,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700)),
+            Text(
+              badge,
+              style: TextStyle(
+                color: AppColors.gold,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ],
         ),
       );
@@ -1136,13 +1393,18 @@ class _CheckPanel extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
                 children: [
-                  Icon(Icons.check_circle_outline,
-                      color: AppColors.gold, size: 18),
+                  Icon(
+                    Icons.check_circle_outline,
+                    color: AppColors.gold,
+                    size: 18,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
-                      child: Text(item,
-                          style:
-                              TextStyle(color: AppColors.cream, height: 1.4))),
+                    child: Text(
+                      item,
+                      style: TextStyle(color: AppColors.cream, height: 1.4),
+                    ),
+                  ),
                 ],
               ),
             ),

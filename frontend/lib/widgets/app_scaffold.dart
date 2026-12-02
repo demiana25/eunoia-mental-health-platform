@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import '../data/eunoia_store.dart';
+import '../data/problem_logic.dart';
 import '../theme/app_theme.dart';
 import 'brand_mark.dart';
 import 'cinematic_background.dart';
@@ -11,11 +13,7 @@ class AppTab {
   final String label;
   final String? image;
 
-  const AppTab({
-    this.icon,
-    required this.label,
-    this.image,
-  });
+  const AppTab({this.icon, required this.label, this.image});
 }
 
 const appTabs = [
@@ -72,29 +70,28 @@ class AppScaffold extends StatelessWidget {
           arabic: true,
         ),
         actions: [
+          if (selectedIndex == 6)
+            IconButton(
+              onPressed: () => onSelect(0),
+              tooltip: 'الرئيسية',
+              icon: Icon(Icons.arrow_back_rounded, color: AppColors.gold),
+            ),
+          _notificationButton(context),
           IconButton(
             onPressed: () => onSelect(6),
-            icon: Icon(
-              Icons.favorite_border,
-              color: AppColors.gold,
-            ),
+            icon: Icon(Icons.favorite_border, color: AppColors.gold),
             tooltip: 'رسائلي المفضلة',
           ),
           ThemeToggleButton(compact: true),
           const SizedBox(width: 8),
         ],
       ),
-      body: SafeArea(
-        top: false,
-        child: CinematicBackground(child: child),
-      ),
+      body: SafeArea(top: false, child: CinematicBackground(child: child)),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: AppColors.rail,
           border: Border(
-            top: BorderSide(
-              color: AppColors.border.withValues(alpha: .35),
-            ),
+            top: BorderSide(color: AppColors.border.withValues(alpha: .35)),
           ),
         ),
         child: BottomNavigationBar(
@@ -164,7 +161,9 @@ class AppScaffold extends StatelessWidget {
           );
           if (constraints.maxWidth >= designWidth) return page;
           return SingleChildScrollView(
-              scrollDirection: Axis.horizontal, child: page);
+            scrollDirection: Axis.horizontal,
+            child: page,
+          );
         },
       );
 
@@ -185,39 +184,33 @@ class AppScaffold extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.background,
           border: Border(
-            bottom: BorderSide(
-              color: AppColors.border.withValues(alpha: .35),
-            ),
+            bottom: BorderSide(color: AppColors.border.withValues(alpha: .35)),
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              title,
-              style: TextStyle(color: AppColors.muted, fontSize: 12),
-            ),
-            Text(
-              _today(),
-              style: TextStyle(color: AppColors.muted, fontSize: 12),
-            ),
+            Text(title, style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            Text(_today(),
+                style: TextStyle(color: AppColors.muted, fontSize: 12)),
             Row(
               children: [
+                if (selectedIndex == 6)
+                  IconButton(
+                    onPressed: () => onSelect(0),
+                    tooltip: 'الرئيسية',
+                    icon: Icon(Icons.arrow_back_rounded, color: AppColors.gold),
+                  ),
+                _notificationButton(context),
                 IconButton(
                   onPressed: () => onSelect(6),
-                  icon: Icon(
-                    Icons.favorite_border,
-                    color: AppColors.gold,
-                  ),
-                    tooltip: 'رسائلي المفضلة',
+                  icon: Icon(Icons.favorite_border, color: AppColors.gold),
+                  tooltip: 'رسائلي المفضلة',
                 ),
                 ThemeToggleButton(),
                 IconButton(
                   onPressed: () => _about(context),
-                  icon: Icon(
-                    Icons.info_outline,
-                    color: AppColors.gold,
-                  ),
+                  icon: Icon(Icons.info_outline, color: AppColors.gold),
                   tooltip: 'عن يونويا',
                 ),
               ],
@@ -226,6 +219,84 @@ class AppScaffold extends StatelessWidget {
         ),
       );
 
+  Widget _notificationButton(BuildContext context) {
+    final due = EunoiaStore.instance.problemPlans
+        .where((problem) => ProblemLogic.isCheckinDue(problem))
+        .toList();
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        IconButton(
+          tooltip: 'الإشعارات',
+          onPressed: () => showDialog<void>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('متابعاتك'),
+              content: due.isEmpty
+                  ? const Text('مفيش متابعة مستحقة دلوقتي.')
+                  : SizedBox(
+                      width: 360,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 400),
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            for (final problem in due)
+                              ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(
+                                  Icons.notifications_active_outlined,
+                                  color: AppColors.gold,
+                                ),
+                                title: Text(
+                                  (problem['title'] ?? 'مشكلة').toString(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                subtitle: const Text('موعد المتابعة اليوم'),
+                                onTap: () {
+                                  Navigator.pop(ctx);
+                                  onSelect(1);
+                                },
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إغلاق'),
+                ),
+              ],
+            ),
+          ),
+          icon: Icon(Icons.notifications_none_rounded, color: AppColors.gold),
+        ),
+        if (due.isNotEmpty)
+          Positioned(
+            top: 5,
+            right: 5,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+              decoration: BoxDecoration(
+                color: AppColors.coral,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '${due.length}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _sidebar(BuildContext context) => Container(
         width: 255,
         height: double.infinity,
@@ -233,9 +304,7 @@ class AppScaffold extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.rail,
           border: Border(
-            left: BorderSide(
-              color: AppColors.border.withValues(alpha: .3),
-            ),
+            left: BorderSide(color: AppColors.border.withValues(alpha: .3)),
           ),
         ),
         child: Column(
@@ -254,10 +323,7 @@ class AppScaffold extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Text(
                 'مساحتك الآمنة',
-                style: TextStyle(
-                  color: AppColors.muted,
-                  fontSize: 11,
-                ),
+                style: TextStyle(color: AppColors.muted, fontSize: 11),
               ),
             ),
             const SizedBox(height: 8),
@@ -295,10 +361,7 @@ class AppScaffold extends StatelessWidget {
                     onPressed: () => onSelect(5),
                     child: Text(
                       'افتح خطة الأمان ←',
-                      style: TextStyle(
-                        color: AppColors.gold,
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: AppColors.gold, fontSize: 11),
                     ),
                   ),
                 ],
@@ -327,10 +390,7 @@ class AppScaffold extends StatelessWidget {
                     ),
                     Text(
                       'مساحتك الخاصة',
-                      style: TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 10,
-                      ),
+                      style: TextStyle(color: AppColors.muted, fontSize: 10),
                     ),
                   ],
                 ),
@@ -353,10 +413,7 @@ class AppScaffold extends StatelessWidget {
           borderRadius: BorderRadius.circular(15),
           onTap: () => onSelect(i),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 12,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
                 if (tab.image != null)
@@ -418,9 +475,9 @@ class AppScaffold extends StatelessWidget {
     return '${days[now.weekday - 1]}، ${now.day} ${now.month}';
   }
 
-  String _profileName() => EunoiaStore.instance.name.isEmpty
-      ? 'صاحب المساحة'
-      : EunoiaStore.instance.name;
+  String _profileName() => EunoiaStore.instance.name.trim().isEmpty
+      ? 'مساحتك'
+      : EunoiaStore.instance.name.trim();
 
   String _firstLetter() =>
       EunoiaStore.instance.name.isEmpty ? 'م' : EunoiaStore.instance.name[0];
@@ -444,10 +501,8 @@ class PageHeading extends StatelessWidget {
           Text(
             eyebrow,
             textAlign: TextAlign.right,
-            style: TextStyle(
-              color: AppColors.coral,
-              fontWeight: FontWeight.bold,
-            ),
+            style:
+                TextStyle(color: AppColors.coral, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 5),
           Text(
@@ -463,21 +518,14 @@ class PageHeading extends StatelessWidget {
             Text(
               subtitle!,
               textAlign: TextAlign.right,
-              style: TextStyle(
-                color: AppColors.muted,
-                height: 1.7,
-              ),
+              style: TextStyle(color: AppColors.muted, height: 1.7),
             ),
         ],
       );
 }
 
 class AppCard extends StatelessWidget {
-  AppCard({
-    super.key,
-    required this.child,
-    Color? color,
-  }) : color = color;
+  AppCard({super.key, required this.child, Color? color}) : color = color;
 
   final Widget child;
   final Color? color;

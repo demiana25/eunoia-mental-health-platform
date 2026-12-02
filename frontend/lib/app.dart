@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'data/auth_session.dart';
 import 'data/eunoia_store.dart';
+import 'services/auth_service.dart';
 
 import 'screens/dashboard_screen.dart';
 import 'screens/desktop_home_screen.dart';
@@ -48,6 +50,7 @@ class _EunoiaAppState extends State<EunoiaApp> {
     // المستخدم مسجل الدخول
     if (email != null) {
       await store.activateAccount(email);
+      unawaited(_syncSessionFromBackend(email));
       return DashboardScreen();
     }
 
@@ -66,6 +69,26 @@ class _EunoiaAppState extends State<EunoiaApp> {
     }
 
     return const WebHomeScreen();
+  }
+
+  Future<void> _syncSessionFromBackend(String email) async {
+    final token = await AuthSession.token;
+    if (token == null || token.trim().isEmpty) return;
+    final service = AuthService();
+    try {
+      final result = await service.fetchMe(token: token);
+      final rawUser = result['user'];
+      if (rawUser is Map) {
+        await store.syncFromBackend(
+          Map<String, dynamic>.from(rawUser),
+          email: email,
+        );
+      }
+    } catch (_) {
+      // Backend offline or /api/auth/me not enabled yet; keep local data.
+    } finally {
+      service.close();
+    }
   }
 
   // ================= LIFECYCLE =================

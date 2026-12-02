@@ -21,8 +21,12 @@ class EunoiaStore extends ChangeNotifier {
   final List<Map<String, String>> chatSessions = [];
   final Map<String, String> safety = {};
   final Set<int> favoriteDailyMessages = {};
-
-  Future<void> activateAccount(String email, {String? accountName}) async {
+  Future<void> activateAccount(
+    String email, {
+    String? accountName,
+    String? preferredName,
+    String? emergencyPhone,
+  }) async {
     _accountKey = 'eunoia-account-v1-${email.trim().toLowerCase()}';
     final prefs = await SharedPreferences.getInstance();
     final prefDark = prefs.getBool('eunoia_dark_mode');
@@ -36,9 +40,90 @@ class EunoiaStore extends ChangeNotifier {
     } else {
       name = email.split('@').first;
     }
+    final emailPrefix = email.trim().split('@').first;
+    var changed = raw == null; // حساب جديد على الجهاز: نحفظ الاسم فورًا
+    if ((name.trim().isEmpty || name.trim() == emailPrefix) &&
+        (accountName?.trim().isNotEmpty ?? false)) {
+      name = accountName!.trim();
+      changed = true;
+    }
+    final savedName = preferredName?.trim();
+    final hasPreferred = savedName != null && savedName.isNotEmpty;
+    if (hasPreferred) name = savedName;
+
+    var people = safety['people']?.trim() ?? '';
+    if (people.startsWith('شخص الدعم للطوارئ:')) {
+      people = people.replaceFirst('شخص الدعم للطوارئ:', '').trim();
+      safety['people'] = people;
+      changed = true;
+    }
+
+    // الرقم بيتحط بس لو الخانة فاضية، علشان ما نمسحش اللي انت كاتبه.
+    final phone = emergencyPhone?.trim() ?? '';
+    if (contact.trim().isEmpty && phone.isNotEmpty) {
+      contact = phone;
+      changed = true;
+    } else if (contact.trim().isEmpty && people.isNotEmpty) {
+      contact = people;
+      changed = true;
+    }
+    if (people.isEmpty) {
+      final fill = phone.isNotEmpty ? phone : contact.trim();
+      if (fill.isNotEmpty) {
+        safety['people'] = fill;
+        changed = true;
+      }
+    }
+
+    if (hasPreferred || changed) await save();
     notifyListeners();
   }
 
+  /// بتتنادى وقت إنشاء الحساب بس: بتكتب الاسم والرقم فورًا وتحفظهم.
+  Future<void> applyRegistration({
+    required String preferredName,
+    required String phone,
+  }) async {
+    final n = preferredName.trim();
+    final p = phone.trim();
+    if (n.isNotEmpty) name = n;
+    if (p.isNotEmpty) {
+      contact = p;
+      safety['people'] = p;
+    }
+    await save();
+  }
+
+  Future<void> syncFromBackend(
+    Map<String, dynamic> user, {
+    String? email,
+  }) async {
+    var changed = false;
+    final backendName = (user['name'] ?? '').toString().trim();
+    final emailPrefix = (email ?? user['email'] ?? '').toString().trim().split('@').first;
+    if (backendName.isNotEmpty &&
+        (name.trim().isEmpty ||
+            (emailPrefix.isNotEmpty && name.trim() == emailPrefix))) {
+      name = backendName;
+      changed = true;
+    }
+    final backendPhone =
+        (user['emergencyPhone'] ?? user['emergency_phone'] ?? '').toString().trim();
+    if (backendPhone.isNotEmpty) {
+      if (contact.trim().isEmpty) {
+        contact = backendPhone;
+        changed = true;
+      }
+      if ((safety['people'] ?? '').trim().isEmpty) {
+        safety['people'] = backendPhone;
+        changed = true;
+      }
+    }
+    if (changed) {
+      await save();
+    }
+  }
+  
   Future<void> load() async {
     final prefs = await SharedPreferences.getInstance();
     final prefDark = prefs.getBool('eunoia_dark_mode');

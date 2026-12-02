@@ -47,11 +47,28 @@ class AuthService {
   Future<Map<String, dynamic>> googleLogin({required String idToken}) =>
       _post('/api/auth/google', {'idToken': idToken});
 
+  Future<Map<String, dynamic>> fetchMe({required String token}) =>
+      _request('GET', '/api/auth/me', null, token: token);
+
+  Future<Map<String, dynamic>> updateProfile({
+    required String token,
+    required String name,
+  }) => _patch('/api/auth/profile', {'name': name.trim()}, token: token);
+
   Future<Map<String, dynamic>> saveEmergencyPhone({
     required String token,
     required String emergencyPhone,
   }) => _patch('/api/auth/emergency-phone', {
         'emergencyPhone': emergencyPhone.trim(),
+      }, token: token);
+
+  Future<Map<String, dynamic>> changePassword({
+    required String token,
+    required String currentPassword,
+    required String newPassword,
+  }) => _patch('/api/auth/change-password', {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
       }, token: token);
 
   Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
@@ -66,12 +83,14 @@ class AuthService {
   Future<Map<String, dynamic>> _request(
     String method,
     String path,
-    Map<String, dynamic> body, {
+    Map<String, dynamic>? body, {
     String? token,
   }) async {
-    final request = http.Request(method, baseUrl.resolve(path))
-      ..headers['content-type'] = 'application/json'
-      ..body = jsonEncode(body);
+    final request = http.Request(method, baseUrl.resolve(path));
+    if (body != null) {
+      request.headers['content-type'] = 'application/json';
+      request.body = jsonEncode(body);
+    }
     if (token != null) request.headers['authorization'] = 'Bearer $token';
 
     final response = await _client.send(request).timeout(_requestTimeout);
