@@ -61,12 +61,8 @@
 
 //   @override
 //   void dispose() {
-//     _name.dispose();
-//     _email.dispose();
-//     _password.dispose();
-//     _phone.dispose();
-//     _service.close();
-//     super.dispose();
+//  _googleAuthSubscription?.cancel();
+//    super.dispose();
 //   }
 
 //   Future<void> _submit() async {
@@ -550,7 +546,10 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:google_sign_in/google_sign_in.dart';
+import '../services/google_web_button.dart';
 
 import '../data/auth_session.dart';
 import '../data/eunoia_store.dart';
@@ -564,8 +563,15 @@ import 'desktop_home_screen.dart';
 import 'mobile_home_screen.dart';
 import 'web_home_screen.dart';
 
-const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
-const _googleServerClientId = String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+const _webGoogleClientId = '764395829073-t9jc81hna8hrocb2sc8f8hdvsvr1bp9f.apps.googleusercontent.com';
+const _googleClientId = String.fromEnvironment(
+  'GOOGLE_CLIENT_ID',
+  defaultValue: _webGoogleClientId,
+);
+const _googleServerClientId = String.fromEnvironment(
+  'GOOGLE_SERVER_CLIENT_ID',
+  defaultValue: _webGoogleClientId,
+);
 
 class AuthScreen extends StatefulWidget {
   AuthScreen({super.key, this.startAsRegister = true});
@@ -581,13 +587,40 @@ class _AuthScreenState extends State<AuthScreen> {
   final _password = TextEditingController();
   final _phone = TextEditingController();
   final _service = AuthService();
-  final _googleSignIn = GoogleSignIn(
-    scopes: const ['email', 'profile'],
-    clientId: _googleClientId.isEmpty ? null : _googleClientId,
-    serverClientId: (kIsWeb || _googleServerClientId.isEmpty)
-        ? null
-        : _googleServerClientId,
-  );
+  final GoogleSignIn _googleSignIn = GoogleSignIn.instance;
+  StreamSubscription<GoogleSignInAuthenticationEvent>? _googleAuthSubscription;
+  bool _googleInitialized = false;
+
+  bool get _isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  Future<void> _initializeGoogleSignIn() async {
+    if (_isWindows) return;
+    try {
+      await _googleSignIn.initialize(
+        clientId: kIsWeb && _googleClientId.isNotEmpty ? _googleClientId : null,
+        serverClientId: !kIsWeb && _googleServerClientId.isNotEmpty
+            ? _googleServerClientId
+            : null,
+      );
+      _googleAuthSubscription = _googleSignIn.authenticationEvents.listen(
+        (event) {
+          if (kIsWeb && event is GoogleSignInAuthenticationEventSignIn) {
+            _handleGoogleAccount(event.user);
+          }
+        },
+        onError: (_) {
+          if (mounted) {
+            setState(() => busy = false);
+            _notice('تعذر تسجيل الدخول بجوجل. حاول مرة أخرى.');
+          }
+        },
+      );
+      if (mounted) setState(() => _googleInitialized = true);
+    } catch (_) {
+      if (mounted) _notice('تعذر تهيئة تسجيل الدخول بجوجل.');
+    }
+  }
   late bool isRegister;
   bool hidePassword = true;
   bool busy = false;
@@ -616,15 +649,12 @@ class _AuthScreenState extends State<AuthScreen> {
   void initState() {
     super.initState();
     isRegister = widget.startAsRegister;
+    _initializeGoogleSignIn();
   }
 
   @override
   void dispose() {
-    _name.dispose();
-    _email.dispose();
-    _password.dispose();
-    _phone.dispose();
-    _service.close();
+    _googleAuthSubscription?.cancel();
     super.dispose();
   }
 
@@ -762,14 +792,11 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _submitGoogle() async {
+  Future<void> _handleGoogleAccount(GoogleSignInAccount account) async {
     if (busy) return;
     setState(() => busy = true);
     try {
-      final account = await _googleSignIn.signIn();
-      if (account == null) return; // المستخدم قفل النافذة
-      final auth = await account.authentication;
-      final idToken = auth.idToken;
+      final idToken = account.authentication.idToken;
       if (idToken == null) {
         _notice('تعذر الحصول على رمز جوجل. راجع إعدادات Client ID.');
         return;
@@ -790,6 +817,39 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _submitGoogle() async {
+    if (_isWindows || busy || !_googleInitialized || kIsWeb) return;
+    try {
+      final account = await _googleSignIn.authenticate(
+        scopeHint: const ['email', 'profile'],
+      );
+      await _handleGoogleAccount(account);
+    } on GoogleSignInException catch (e) {
+      if (e.code != GoogleSignInExceptionCode.canceled) {
+        _notice('تعذر تسجيل الدخول بجوجل. حاول مرة أخرى.');
+      }
+    } catch (_) {
+      _notice('تعذر تسجيل الدخول بجوجل. حاول مرة أخرى.');
+    }
+  }
+
+  Widget _googleButton() {
+    if (_isWindows) return const SizedBox.shrink();
+    if (kIsWeb) return buildGoogleWebButton(dark: AppColors.darkMode);
+    return SizedBox(
+      height: 52,
+      child: OutlinedButton.icon(
+        onPressed: busy || !_googleInitialized ? null : _submitGoogle,
+        icon: const Icon(Icons.g_mobiledata, size: 32),
+        label: const Text('المتابعة بحساب جوجل'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.cream,
+          side: BorderSide(color: AppColors.border),
+          shape: const StadiumBorder(),
+        ),
+      ),
+    );
+  }
   String _translateError(String message) {
     if (message == 'Email already registered') {
       return 'البريد مسجل بالفعل. سجّل الدخول بدل إنشاء حساب جديد.';
@@ -1115,31 +1175,7 @@ class _AuthScreenState extends State<AuthScreen> {
                                   ],
                                 ),
                                 const SizedBox(height: 16),
-                                SizedBox(
-                                  height: 52,
-                                  child: OutlinedButton.icon(
-                                    onPressed: busy ? null : _submitGoogle,
-                                    icon: Icon(
-                                      Icons.g_mobiledata,
-                                      size: 32,
-                                      color: AppColors.cream,
-                                    ),
-                                    label: Text(
-                                      'المتابعة بحساب جوجل',
-                                      style: TextStyle(
-                                        color: AppColors.cream,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      side: BorderSide(color: AppColors.border),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(26),
-                                      ),
-                                    ),
-                                  ),
-                                ),
+                                _googleButton(),
                                 const SizedBox(height: 16),
                                 Text(
                                   'بالمتابعة، أنت توافق على استخدام يونويا لمعلوماتك بعناية. بلا تشخيص، بلا أحكام.',
